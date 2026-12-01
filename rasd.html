@@ -1,0 +1,1727 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>رَصْد | نظام إدارة ومتابعة شؤون الطلاب</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   رَصْد — DESIGN PLAN
+   VOICE  : work. Institutional, quiet, exact. An administrative register, not a SaaS dashboard.
+   IDEA   : the school's official case register (سجل) — ruled ledgers, dated entries, stamped statuses.
+   PICTURE: the student dossier timeline and the "decision queue" — the working records are the picture.
+   COLOUR : white work surface, warm neutral rails, deep Ministry green for authority,
+            ochre for "awaiting", brick red for "overdue". Event types get restrained ink colours.
+   TYPE   : Noto Kufi Arabic (display, institutional) + IBM Plex Sans Arabic (text, documents).
+   LAYOUT : compact green institutional header with the command search at its centre;
+            narrow navigation rail on the start side; central task workspace; contextual
+            detail / activity panel on the end side. Phone: header + bottom bar + full-width work.
+   ===================================================================== */
+
+/* ---------- 1. Tokens ---------- */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0e1412);
+  --side:light-dark(#f4f3ef,#131b18);
+  --sunk:light-dark(#eeede8,#19231f);
+  --ink:light-dark(#14201b,#e5ebe8);
+  --ink2:light-dark(#46554f,#a6b4ae);
+  --ink3:light-dark(#66746e,#8a9993);
+  --line:light-dark(#dfe1dc,#24302b);
+  --line2:light-dark(#c8cdc6,#33423c);
+  --brand:light-dark(#0b5641,#4cc196);
+  --brand-btn:light-dark(#0b5641,#1d7a5b);
+  --brand-btn-h:light-dark(#08402f,#23906b);
+  --hdr:light-dark(#0a4234,#0a241c);
+  --mint:light-dark(#e5f1ea,#132c24);
+  --gold:light-dark(#835f10,#dcb661);
+  --gold-bg:light-dark(#f7eed6,#2a2414);
+  --red:light-dark(#b0261b,#f28a7f);
+  --red-bg:light-dark(#fbe7e4,#321a17);
+  --blue:light-dark(#255786,#86b6e4);
+  --blue-bg:light-dark(#e6eef7,#16222f);
+  --plum:light-dark(#66478a,#c2a8e0);
+  --plum-bg:light-dark(#f0eaf6,#251c2f);
+  --teal:light-dark(#0d6a6e,#63c9cc);
+  --teal-bg:light-dark(#e1f0f0,#132829);
+  --focus:light-dark(#0b7a5a,#6fe0b5);
+  --fd:'Noto Kufi Arabic','IBM Plex Sans Arabic',Tahoma,'Segoe UI',sans-serif;
+  --ft:'IBM Plex Sans Arabic',Tahoma,'Segoe UI',Arial,sans-serif;
+  --r:6px;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+
+/* ---------- 2. Base ---------- */
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--ft);display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{margin:0;font-family:var(--fd);font-weight:600;line-height:1.3}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--brand)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink3)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nowrap{white-space:nowrap}
+
+/* ---------- 3. Header ---------- */
+.hdr{background:var(--hdr);color:#fff;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:24px;padding:10px max(20px,env(safe-area-inset-right,0px)) 10px max(20px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.brand{display:flex;gap:12px;align-items:center;color:#fff;text-decoration:none}
+.brand .mark{width:40px;height:40px;flex:none}
+.brand b{display:block;font:700 25px/1.1 var(--fd);letter-spacing:0}
+.brand small{display:block;font-size:12.5px;opacity:.82;margin-top:2px;white-space:nowrap}
+.cmd{position:relative;max-width:620px;width:100%;justify-self:center}
+.cmd>svg{position:absolute;inset-inline-start:13px;top:12px;opacity:.75;pointer-events:none}
+.cmd input{width:100%;height:42px;border-radius:var(--r);border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.09);color:#fff;padding-inline:42px 64px;font-size:15px}
+.cmd input::placeholder{color:rgba(255,255,255,.72)}
+.cmd input:focus{outline:none;background:#fff;color:#14201b;border-color:#fff}
+.cmd input:focus::placeholder{color:#66746e}
+.cmd kbd{position:absolute;inset-inline-end:10px;top:10px;font:12px/20px var(--ft);padding:0 7px;border-radius:4px;border:1px solid rgba(255,255,255,.3);opacity:.8;pointer-events:none}
+.cmd input:focus~kbd{display:none}
+.cmd-pop{position:absolute;top:calc(100% + 6px);inset-inline:0;background:var(--bg);color:var(--ink);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 12px 32px rgba(0,0,0,.18);z-index:60;padding:6px;max-height:min(70vh,480px);overflow:auto}
+.cmd-pop h4{font:600 12.5px var(--ft);color:var(--ink3);padding:8px 10px 4px}
+.cmd-pop [role=option]{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:4px;cursor:pointer}
+.cmd-pop [role=option][aria-selected=true]{background:var(--mint)}
+.cmd-pop [role=option] .meta{margin-inline-start:auto;color:var(--ink3);font-size:13px}
+.who{display:flex;align-items:center;gap:14px;justify-self:end}
+.who .id{text-align:start;line-height:1.35}
+.who .id span{display:block;font-size:12px;opacity:.78}
+.who .id b{font-weight:600;font-size:14.5px;white-space:nowrap}
+.mode{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.35);white-space:nowrap;background:none;color:#fff}
+.mode::before{content:"";width:7px;height:7px;border-radius:50%;background:#e6c46c}
+.mode.live::before{background:#7fe0b3}
+.icon-btn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:var(--r);border:1px solid transparent;background:none;color:inherit}
+.icon-btn:hover{background:rgba(127,127,127,.14)}
+.strip{display:flex;gap:10px;align-items:center;background:var(--gold-bg);color:var(--ink);font-size:13px;padding:6px max(20px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
+.strip b{color:var(--gold)}
+.strip.live{background:var(--mint)}
+.strip.live b{color:var(--brand)}
+
+/* ---------- 4. Shell ---------- */
+.shell{flex:1;min-height:0;display:grid;grid-template-columns:92px minmax(0,1fr) 372px}
+.rail{background:var(--side);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;gap:4px;padding:14px 10px;overflow:auto}
+.rail .new{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;border:0;border-radius:var(--r);background:var(--brand-btn);color:#fff;font-size:12.5px;font-weight:600;margin-bottom:12px}
+.rail .new:hover{background:var(--brand-btn-h)}
+.rail .new svg{width:22px;height:22px}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;border-radius:var(--r);color:var(--ink2);font-size:12.5px;text-decoration:none;position:relative}
+.rail a svg{width:21px;height:21px}
+.rail a:hover{background:var(--sunk);color:var(--ink)}
+.rail a[aria-current=page]{background:var(--bg);color:var(--brand);box-shadow:inset 0 0 0 1px var(--line);font-weight:600}
+.rail .badge{position:absolute;top:5px;inset-inline-start:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px;font-weight:600}
+.rail .spacer{flex:1}
+.main{overflow:auto;padding:26px clamp(16px,2.6vw,40px) 64px;outline:none}
+.ctx{background:var(--side);border-inline-start:1px solid var(--line);overflow:auto;padding:20px 20px 40px}
+.ctx-close{display:none}
+.scrim{display:none}
+.bnav{display:none}
+
+/* ---------- 5. Shared components ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 14px;border-radius:var(--r);border:1px solid var(--line2);background:var(--bg);font-size:14px;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--sunk)}
+.btn.pri{background:var(--brand-btn);border-color:var(--brand-btn);color:#fff}
+.btn.pri:hover{background:var(--brand-btn-h)}
+.btn.sm{height:32px;padding:0 10px;font-size:13px}
+.btn.ghost{border-color:transparent;background:none;color:var(--brand)}
+.btn.ghost:hover{background:var(--mint)}
+.btn.warn{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,var(--line))}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:4px;white-space:nowrap;background:var(--sunk);color:var(--ink2)}
+.t-referral{background:var(--blue-bg);color:var(--blue)}
+.t-violation{background:var(--red-bg);color:var(--red)}
+.t-action{background:var(--mint);color:var(--brand)}
+.t-comm{background:var(--plum-bg);color:var(--plum)}
+.t-undertaking{background:var(--gold-bg);color:var(--gold)}
+.t-task{background:var(--teal-bg);color:var(--teal)}
+.t-casechg{background:var(--sunk);color:var(--ink2)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);white-space:nowrap}
+.st::before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid currentColor;flex:none}
+.st.warn{color:var(--gold)}
+.st.prog{color:var(--blue)}
+.st.done{color:var(--brand)}
+.st.done::before{background:currentColor}
+.st.neg{color:var(--red)}
+.st.mut{color:var(--ink3)}
+.st.mut::before{background:currentColor}
+.int{display:inline-block;font-size:11.5px;font-weight:600;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);border-radius:3px;padding:0 5px;margin-inline-start:6px;vertical-align:1px}
+.demo-tag{font-size:11.5px;font-weight:600;color:var(--gold);background:var(--gold-bg);border-radius:3px;padding:1px 6px;white-space:nowrap}
+.panel{border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+.panel>header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.panel>header h2{font-size:15.5px}
+.panel>header .cnt{font-size:13px;color:var(--ink3)}
+.panel .body{padding:14px 16px}
+.empty{padding:22px 16px;color:var(--ink3);text-align:center;font-size:14px}
+.vh{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:6px}
+.vh h1{font-size:clamp(24px,2.4vw,32px);font-weight:700;letter-spacing:0}
+.vh .sub{color:var(--ink2);margin-top:4px}
+.notice{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:var(--r);background:var(--blue-bg);color:var(--ink);font-size:14px}
+.notice svg{color:var(--blue);margin-top:3px}
+.notice.gold{background:var(--gold-bg)}
+.notice.gold svg{color:var(--gold)}
+.notice.red{background:var(--red-bg)}
+.notice.red svg{color:var(--red)}
+.scroll{overflow-x:auto}
+
+/* ---------- 6. Desk ---------- */
+.ledger{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line2);margin:18px 0 26px}
+.ledger .lg:nth-child(4n+1){border-inline-start:0}
+.ledger .lg:nth-child(n+5){border-top:1px solid var(--line)}
+.lg{display:block;text-align:start;padding:14px 16px 12px;border:0;border-inline-start:1px solid var(--line);background:none;border-radius:0}
+.lg:hover{background:var(--side)}
+.lg b{display:block;font:700 30px/1.1 var(--fd);font-variant-numeric:tabular-nums}
+.lg span{display:block;font-size:13px;color:var(--ink2);margin-top:4px;line-height:1.4}
+.lg.hot b{color:var(--red)}
+.lg.wait b{color:var(--gold)}
+.lg.zero b{color:var(--ink3)}
+.desk{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px;align-items:start}
+.q{list-style:none;margin:0;padding:0}
+.q li{display:grid;grid-template-columns:132px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.q li:last-child{border-bottom:0}
+.q .what b{font-weight:600}
+.q .what a{color:inherit;text-decoration:none;font-weight:600}
+.q .what a:hover{text-decoration:underline}
+.q .what p{color:var(--ink2);font-size:14px}
+.q .due{font-size:13px;color:var(--ink3);display:block}
+.q .due.late{color:var(--red);font-weight:600}
+.q .k{font-size:12.5px;font-weight:600}
+.q .k.late{color:var(--red)}
+.q .k.today{color:var(--brand)}
+.q .k.wait{color:var(--gold)}
+.q .k.case{color:var(--blue)}
+.q .k.comm{color:var(--plum)}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{text-align:start;font-weight:600;color:var(--ink2);font-size:13px;padding:9px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+table.t td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.t tbody tr{cursor:pointer}
+table.t tbody tr:hover{background:var(--side)}
+table.t td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.stream{list-style:none;margin:0;padding:0}
+.stream li{padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.stream li:hover .s-t{text-decoration:underline}
+.stream .s-h{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.stream .s-t{font-weight:600;font-size:14px;margin-top:4px}
+.stream .s-d{font-size:13px;color:var(--ink2)}
+.ctx h2{font-size:16px;margin-bottom:12px}
+.ctx .ctx-sec+.ctx-sec{margin-top:22px}
+
+/* ---------- 7. Students ---------- */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 14px}
+.toolbar input[type=search]{flex:1 1 260px}
+.inp,.fld input,.fld select,.fld textarea,.toolbar input,.toolbar select{height:40px;border:1px solid var(--line2);border-radius:var(--r);background:var(--bg);padding:0 11px;font-size:16px}
+.fld textarea{height:auto;min-height:84px;padding:9px 11px;line-height:1.6;resize:vertical}
+.toolbar select{font-size:14px}
+
+/* ---------- 8. Dossier ---------- */
+.dos-hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;align-items:end;padding-bottom:18px;border-bottom:2px solid var(--ink)}
+.dos-hd h1{font-size:clamp(26px,3vw,38px);font-weight:700}
+.dos-id{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--ink2);margin-top:6px;font-size:14px}
+.dos-id b{color:var(--ink);font-weight:600}
+.back{display:inline-flex;align-items:center;gap:4px;color:var(--ink2);text-decoration:none;font-size:13.5px;margin-bottom:10px;background:none;border:0;padding:0}
+.back:hover{color:var(--brand)}
+.dos-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line2);margin-bottom:18px}
+.dos-stats>div{padding:12px 14px;border-inline-start:1px solid var(--line)}
+.dos-stats>div:first-child{border-inline-start:0;padding-inline-start:0}
+.dos-stats b{display:block;font:700 24px/1.2 var(--fd);font-variant-numeric:tabular-nums}
+.dos-stats b.txt{font:600 15px/1.5 var(--ft);margin-top:6px}
+.dos-stats span{font-size:13px;color:var(--ink2)}
+.addbar{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 18px}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:12px;background:var(--side);border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px}
+.filters label{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:3px}
+.filters select,.filters input{width:100%;height:36px;border:1px solid var(--line2);border-radius:5px;background:var(--bg);padding:0 8px;font-size:14px}
+.tl-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 6px;flex-wrap:wrap}
+.tl-bar h2{font-size:17px}
+.day h3{position:sticky;top:-26px;z-index:2;background:var(--bg);font:600 14px var(--ft);color:var(--ink);padding:12px 0 8px;border-bottom:1px solid var(--line2);display:flex;gap:10px;align-items:baseline}
+.day h3 span{color:var(--ink3);font-weight:400;font-size:13px}
+.ev-list{list-style:none;margin:0;padding:0}
+.ev{display:grid;grid-template-columns:62px 18px minmax(0,1fr);gap:0 10px;padding:12px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:4px;position:relative}
+.ev:hover{background:var(--side)}
+.ev[aria-selected=true]{background:var(--mint)}
+.ev time{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;padding-top:2px;white-space:nowrap}
+.ev .dot{position:relative}
+.ev .dot::before{content:"";position:absolute;top:7px;inset-inline-start:4px;width:10px;height:10px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+.ev .dot::after{content:"";position:absolute;top:22px;bottom:-14px;inset-inline-start:8px;width:2px;background:var(--line)}
+.ev:last-child .dot::after{display:none}
+.ev.referral .dot{color:var(--blue)}.ev.violation .dot{color:var(--red)}.ev.action .dot{color:var(--brand)}
+.ev.comm .dot{color:var(--plum)}.ev.undertaking .dot{color:var(--gold)}.ev.task .dot{color:var(--teal)}.ev.casechg .dot{color:var(--ink3)}
+.ev-top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.ev-top b{font-weight:600}
+.ev-top .st{margin-inline-start:auto}
+.ev p{margin-top:4px;color:var(--ink)}
+.ev dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:6px 0 0;font-size:13.5px}
+.ev dt{color:var(--ink3)}
+.ev dd{margin:0;color:var(--ink2)}
+.side-stack{display:grid;gap:16px}
+.case-card{padding:12px 16px;border-bottom:1px solid var(--line)}
+.case-card:last-child{border-bottom:0}
+.case-card h3{font-size:14.5px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.case-card .na{font-size:13.5px;margin-top:6px;color:var(--ink2)}
+.case-card .na b{color:var(--ink);font-weight:600}
+.case-card .na.miss{color:var(--red)}
+.case-card .btns{margin-top:10px}
+.mini{list-style:none;margin:0;padding:0}
+.mini li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.mini li:last-child{border-bottom:0}
+.mini li .l{cursor:pointer}
+.mini li .l small{display:block;color:var(--ink3);font-size:12.5px}
+.mini li .l small.late{color:var(--red);font-weight:600}
+
+/* ---------- 9. Detail (context) ---------- */
+.det h2{font-size:18px;margin:8px 0 4px}
+.det dl{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:14px 0}
+.det dt{font-size:12.5px;color:var(--ink3);margin-top:10px}
+.det dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.det .btns{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.det .links{margin-top:10px;font-size:13.5px}
+.det .links a{cursor:pointer}
+.audit{list-style:none;margin:0;padding:0;font-size:13px}
+.audit li{padding:7px 0;border-bottom:1px solid var(--line);color:var(--ink2)}
+.audit li b{color:var(--ink);font-weight:600}
+
+/* ---------- 10. Follow-up ---------- */
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0 22px}
+.col>header{display:flex;justify-content:space-between;align-items:baseline;padding:0 2px 8px;border-bottom:2px solid var(--ink)}
+.col.late>header{border-color:var(--red)}
+.col.today>header{border-color:var(--brand)}
+.col>header h2{font-size:15.5px}
+.col>header .cnt{font:700 20px var(--fd)}
+.col.late .cnt{color:var(--red)}
+.card{padding:12px 2px;border-bottom:1px solid var(--line)}
+.card .who2{font-size:13px;color:var(--ink2);cursor:pointer}
+.card .who2:hover{color:var(--brand);text-decoration:underline}
+.card b{display:block;font-weight:600;margin:2px 0}
+.card .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--ink3)}
+.card .meta .late{color:var(--red);font-weight:600}
+.card .btns{margin-top:8px}
+.fu2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.fu2 .card{padding:12px 16px}
+.fu2 .card:last-child{border-bottom:0}
+
+/* ---------- 11. Reports ---------- */
+.rp{display:grid;grid-template-columns:340px minmax(0,1fr);gap:22px;align-items:start;margin-top:18px}
+.rp-ctl{display:grid;gap:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.seg button{height:40px;border:0;background:var(--bg);font-weight:500}
+.seg button+button{border-inline-start:1px solid var(--line2)}
+.seg button[aria-pressed=true]{background:var(--brand-btn);color:#fff}
+.chk{display:flex;align-items:flex-start;gap:8px;font-size:14px;padding:3px 0;cursor:pointer}
+.chk input{width:17px;height:17px;margin-top:3px;flex:none;accent-color:var(--brand-btn)}
+.rp-items{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);padding:6px 10px}
+.rp-items h4{font:600 12.5px var(--ft);color:var(--ink3);margin:10px 0 2px}
+.rp-prev{background:var(--sunk);border:1px solid var(--line);border-radius:var(--r);padding:24px;overflow:auto}
+
+/* ---------- 12. Official document (report) ---------- */
+.doc{background:#fff;color:#16201c;width:100%;max-width:820px;margin:0 auto;padding:36px 40px 44px;font:13.5px/1.7 var(--ft);box-shadow:0 1px 3px rgba(0,0,0,.12);position:relative;color-scheme:light}
+.doc-hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;padding-bottom:14px;border-bottom:3px double #0b5641}
+.doc-org{font-weight:600;line-height:1.7;font-size:13px}
+.doc-meta{text-align:left;font-size:12.5px;line-height:1.8}
+.doc-mark{text-align:center;color:#0b5641}
+.doc-mark svg{width:56px;height:56px}
+.doc-mark img{max-height:72px;max-width:140px}
+.doc-mark span{display:block;font:700 15px var(--fd)}
+.doc-title{text-align:center;font:700 21px/1.4 var(--fd);color:#0b5641;margin:20px 0 2px}
+.doc-sub{text-align:center;color:#46554f;margin-bottom:16px}
+.doc-conf{text-align:center;font-weight:700;color:#b0261b;letter-spacing:0;margin-bottom:10px}
+.doc h3{font:600 14.5px var(--fd);color:#0b5641;margin:20px 0 8px;padding-bottom:4px;border-bottom:1px solid #c8cdc6}
+.doc table{width:100%;border-collapse:collapse;font-size:12.5px}
+.doc th,.doc td{border:1px solid #c8cdc6;padding:6px 8px;text-align:start;vertical-align:top}
+.doc th{background:#eef4f0;font-weight:600;white-space:nowrap}
+.doc .info td{width:25%}
+.doc .info th{width:12%}
+.doc .none{color:#66746e;font-style:normal}
+.doc .note{margin-top:18px;padding:10px 12px;background:#f4f3ef;border:1px solid #dfe1dc;font-size:12.5px}
+.doc-sign{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:30px;font-size:13px;line-height:2.2}
+.doc-sign b{display:block;font-family:var(--fd)}
+.doc-stamp{display:block;width:max-content;margin:-6px auto 10px;transform:rotate(-2deg);border:2px solid #b0261b;color:#b0261b;font-weight:700;padding:3px 12px;font-size:12px}
+.doc-foot{margin-top:24px;padding-top:8px;border-top:1px solid #dfe1dc;font-size:11.5px;color:#66746e;display:flex;justify-content:space-between;gap:10px}
+#print{display:none}
+
+/* ---------- 13. Dialogs & forms ---------- */
+dialog{border:0;padding:0;border-radius:8px;background:var(--bg);color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.3);width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgba(10,30,24,.45)}
+dialog.sheet{width:min(720px,calc(100vw - 24px))}
+.dlg{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+.dlg>header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dlg>header h2{font-size:18px}
+.dlg>.bd{padding:18px 20px;overflow:auto}
+.dlg>footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line);background:var(--side);flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld.wide{grid-column:1/-1}
+.fld>label,.fld>.lbl{font-size:13.5px;font-weight:600;color:var(--ink)}
+.fld .req{color:var(--red);margin-inline-start:3px}
+.fld .hint{font-size:12.5px;color:var(--ink3)}
+.fld .err{font-size:12.5px;color:var(--red);min-height:0}
+.fld [aria-invalid=true]{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.fld fieldset{border:1px solid var(--line2);border-radius:var(--r);padding:8px 12px;margin:0;max-height:180px;overflow:auto}
+.ta-wrap{position:relative}
+.ta-wrap textarea{width:100%;padding-inline-end:48px}
+.mic{position:absolute;inset-inline-end:6px;top:6px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);background:var(--bg);display:grid;place-items:center;color:var(--brand)}
+.mic:hover{background:var(--mint)}
+.mic.off{color:var(--ink3)}
+.voice{margin-top:8px;border:1px solid var(--brand);border-radius:var(--r);padding:10px 12px;background:var(--mint)}
+.voice .v-live{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--brand)}
+.voice .v-live::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--red);animation:pulse 1.2s infinite}
+.voice.stopped .v-live::before{animation:none;background:var(--ink3)}
+.voice textarea{width:100%;min-height:70px;margin:8px 0;border:1px solid var(--line2);border-radius:5px;padding:8px;font-size:16px;background:var(--bg)}
+.voice .v-note{font-size:12.5px;color:var(--ink2);margin-top:6px}
+@keyframes pulse{50%{opacity:.25}}
+.qe-sec{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.qe-sec:last-child{border-bottom:0;margin-bottom:0}
+.qe-sec>h3{font:600 13px var(--ft);color:var(--ink3);margin-bottom:8px}
+.qe-search{position:relative}
+.qe-search input{width:100%}
+.qe-res{list-style:none;margin:6px 0 0;padding:4px;border:1px solid var(--line2);border-radius:var(--r);background:var(--bg)}
+.qe-res li{padding:9px 10px;border-radius:4px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+.qe-res li:hover,.qe-res li[aria-selected=true]{background:var(--mint)}
+.qe-res li small{color:var(--ink3)}
+.qe-card{border:1px solid var(--line2);border-radius:var(--r);padding:12px 14px;background:var(--side)}
+.qe-card .h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.qe-card .h b{font:600 16px var(--fd)}
+.qe-card ul{list-style:none;padding:0;margin:8px 0 0;font-size:13.5px}
+.qe-card li{padding:4px 0;border-top:1px dashed var(--line2);display:flex;gap:8px;flex-wrap:wrap}
+.qe-card .notice{margin-top:10px}
+.qe-review dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 14px;margin:0}
+.qe-review dt{color:var(--ink3);font-size:13.5px}
+.qe-review dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.qe-done{text-align:center;padding:28px 10px}
+.qe-done svg{width:48px;height:48px;color:var(--brand);stroke-width:2}
+.qe-done h3{font-size:19px;margin:10px 0 4px}
+.toasts{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));inset-inline-start:50%;transform:translateX(50%);z-index:100;display:grid;gap:8px;pointer-events:none}
+.toast{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:var(--r);font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:auto;max-width:min(520px,90vw)}
+.toast.err{background:var(--red);color:#fff}
+
+/* ---------- 14. Settings ---------- */
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;align-items:start}
+.set .panel .body{display:grid;gap:12px}
+.set pre{background:var(--sunk);padding:10px;border-radius:5px;font-size:12.5px;overflow:auto;direction:ltr;text-align:left;margin:0}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px}
+.kv dt{color:var(--ink3)}
+.kv dd{margin:0}
+textarea.code{direction:ltr;text-align:left;font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:150px;border:1px solid var(--line2);border-radius:var(--r);padding:8px;background:var(--bg)}
+
+/* ---------- 15. Responsive ---------- */
+/* Panel toggle button is only shown when the context panel becomes a drawer */
+.ctx-open-btn{display:none!important}
+@media (max-width:1280px){
+  .shell{grid-template-columns:92px minmax(0,1fr)}
+  .ctx{position:fixed;top:0;bottom:0;inset-inline-end:0;width:min(400px,92vw);z-index:50;transform:translateX(-105%);transition:transform .2s ease;box-shadow:0 0 40px rgba(0,0,0,.2);visibility:hidden;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+  body.ctx-open .ctx{transform:none;visibility:visible}
+  body.ctx-open .scrim{display:block;position:fixed;inset:0;background:rgba(10,30,24,.35);z-index:45}
+  .ctx-close{display:inline-grid}
+  .ctx-open-btn{display:inline-flex!important}
+}
+@media (max-width:1080px){
+  .desk,.dos{grid-template-columns:minmax(0,1fr)}
+  .rp{grid-template-columns:minmax(0,1fr)}
+  .board{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:860px){
+  .fu2,.set{grid-template-columns:minmax(0,1fr)}
+  .dos-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dos-stats>div:nth-child(4){border-inline-start:0;padding-inline-start:0}
+  .dos-stats>div:nth-child(n+4){border-top:1px solid var(--line)}
+}
+@media (max-width:760px){
+  .hdr{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding-inline:16px}
+  .cmd{grid-column:1/-1;grid-row:2;max-width:none}
+  .cmd kbd{display:none}
+  .who .id{display:none}
+  .brand b{font-size:21px}
+  .brand .mark{width:34px;height:34px}
+  .strip{padding-inline:16px;font-size:12.5px}
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .rail{display:none}
+  .main{padding:18px 16px calc(90px + env(safe-area-inset-bottom,0px))}
+  .bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;bottom:0;inset-inline:0;z-index:30;background:var(--bg);border-top:1px solid var(--line2);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+  .bnav a,.bnav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--ink2);text-decoration:none;border:0;background:none;padding:4px 0}
+  .bnav a[aria-current=page]{color:var(--brand);font-weight:600}
+  .bnav .plus span{width:44px;height:44px;border-radius:50%;background:var(--brand-btn);color:#fff;display:grid;place-items:center;margin-top:-18px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+  .bnav svg{width:22px;height:22px}
+  .q li{grid-template-columns:minmax(0,1fr) auto}
+  .toasts{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .ledger{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ledger .lg:nth-child(n){border-inline-start:1px solid var(--line);border-top:1px solid var(--line)}
+  .ledger .lg:nth-child(odd){border-inline-start:0}
+  .ledger .lg:nth-child(-n+2){border-top:0}
+  .lg b{font-size:26px}
+  .q .k{grid-column:1/-1}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .dos-hd{grid-template-columns:minmax(0,1fr)}
+  .ev{grid-template-columns:48px 14px minmax(0,1fr);gap:0 8px}
+  .qe-review dl{grid-template-columns:minmax(0,1fr)}
+  .qe-review dt{margin-top:6px}
+  .rp-prev{padding:8px}
+  .doc{padding:20px 16px}
+  .doc-hd{grid-template-columns:1fr 1fr}
+  .doc-mark{display:none}
+  .stack thead{display:none}
+  .stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}
+  .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px}
+  .stack td::before{content:attr(data-l);color:var(--ink3);font-size:13px}
+  dialog,dialog.sheet{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0;margin:0}
+  .dlg{max-height:100dvh;height:100%}
+  .dlg>.bd{flex:1}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- 16. Print ---------- */
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body{height:auto;overflow:visible;background:#fff;display:block}
+  body>*:not(#print){display:none!important}
+  #print{display:block!important}
+  .doc{box-shadow:none;max-width:none;padding:0}
+  .doc h3{break-after:avoid}
+  .doc tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<!-- =====================================================================
+     ICON SPRITE (inline, no external dependencies)
+     ===================================================================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-desk" viewBox="0 0 24 24"><path d="M3.5 4.5h17v15h-17zM3.5 10h17M10 10v9.5"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.6c1.9.8 3 2.6 3.5 5.4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.6 1.6 3.8 3.8 0 0 1-.4 7.4z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.3"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9M7 17H4v-8h16v8h-3M7 14h10v7H7z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="1"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></symbol>
+  <symbol id="rasd-mark" viewBox="0 0 40 40"><path d="M8 35V18a12 12 0 0 1 24 0v17" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14 35V19.5a6 6 0 0 1 12 0V35" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".55"/><path d="M14 26h12M14 30.5h12" stroke="currentColor" stroke-width="1.2" opacity=".45"/><circle cx="20" cy="19.5" r="2.7" fill="#d7b25a"/><path d="M4 35.2h32" stroke="currentColor" stroke-width="2.4"/></symbol>
+</svg>
+
+<!-- =====================================================================
+     APP SHELL
+     ===================================================================== -->
+<header class="hdr">
+  <a class="brand" href="#desk" data-act="nav" data-view="desk" aria-label="رَصْد — المكتب">
+    <span id="hdr-mark"><svg class="mark" aria-hidden="true"><use href="#rasd-mark"/></svg></span>
+    <span><b>رَصْد</b><small>نظام إدارة ومتابعة شؤون الطلاب</small></span>
+  </a>
+  <div class="cmd" role="search">
+    <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+    <label for="cmd" class="sr">بحث عن طالب بالاسم أو رقم الطالب، أو تنفيذ أمر</label>
+    <input id="cmd" type="search" autocomplete="off" placeholder="ابحث عن طالب بالاسم أو الرقم المدرسي، أو اكتب أمراً…" role="combobox" aria-expanded="false" aria-controls="cmd-pop" aria-autocomplete="list">
+    <kbd>/</kbd>
+    <div class="cmd-pop" id="cmd-pop" role="listbox" hidden></div>
+  </div>
+  <div class="who">
+    <div class="id"><span>وكيل شؤون الطلاب</span><b>نواف منصور الصبحي</b></div>
+    <button class="mode" id="mode-pill" data-act="nav" data-view="settings" title="وضع البيانات وإعدادات الربط">وضع تجريبي</button>
+  </div>
+</header>
+<div class="strip" id="strip" role="status"></div>
+
+<div class="shell">
+  <nav class="rail" aria-label="التنقل الرئيسي">
+    <button class="new" data-act="quick" title="قيد جديد (N)"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>قيد جديد</button>
+    <a href="#desk" data-act="nav" data-view="desk"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>المكتب</a>
+    <a href="#students" data-act="nav" data-view="students"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>الطلاب</a>
+    <a href="#followup" data-act="nav" data-view="followup"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>المتابعة<span class="badge" id="rail-badge" hidden></span></a>
+    <a href="#reports" data-act="nav" data-view="reports"><svg class="i" aria-hidden="true"><use href="#i-report"/></svg>التقارير</a>
+    <span class="spacer"></span>
+    <a href="#settings" data-act="nav" data-view="settings"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg>البيانات والربط</a>
+  </nav>
+  <main class="main" id="main" tabindex="-1" aria-live="polite">
+    <p class="empty">جارٍ تحميل البيانات…</p>
+  </main>
+  <aside class="ctx" id="ctx" aria-label="لوحة التفاصيل"></aside>
+  <div class="scrim" data-act="ctxClose"></div>
+</div>
+
+<nav class="bnav" aria-label="التنقل السفلي">
+  <a href="#desk" data-act="nav" data-view="desk"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>المكتب</a>
+  <a href="#students" data-act="nav" data-view="students"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>الطلاب</a>
+  <button class="plus" data-act="quick" aria-label="قيد جديد"><span><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span>قيد جديد</button>
+  <a href="#followup" data-act="nav" data-view="followup"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>المتابعة</a>
+  <a href="#reports" data-act="nav" data-view="reports"><svg class="i" aria-hidden="true"><use href="#i-report"/></svg>التقارير</a>
+</nav>
+
+<!-- Quick entry sheet -->
+<dialog class="sheet" id="qe" aria-labelledby="qe-title">
+  <form class="dlg" id="qe-form" novalidate>
+    <header><h2 id="qe-title">قيد جديد</h2><button type="button" class="icon-btn" data-act="closeDlg" aria-label="إغلاق"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="bd" id="qe-body">
+      <div id="qe-edit">
+        <section class="qe-sec">
+          <h3>الطالب</h3>
+          <div class="qe-search fld">
+            <label for="qe-q" class="sr">ابحث عن الطالب بالاسم أو الرقم المدرسي</label>
+            <input id="qe-q" class="inp" type="search" autocomplete="off" placeholder="اسم الطالب أو رقمه المدرسي">
+            <small class="err" id="err-qe-q"></small>
+            <ul class="qe-res" id="qe-res" role="listbox" hidden></ul>
+          </div>
+          <div id="qe-sel"></div>
+          <div id="qe-new" hidden>
+            <div class="notice" style="margin:10px 0"><svg class="i"><use href="#i-info"/></svg><span>سيُنشأ ملف للطالب عند حفظ هذا القيد فقط.</span></div>
+            <div class="grid2">
+              <div class="fld"><label for="qe-sid">الرقم المدرسي<span class="req">*</span></label><input id="qe-sid" inputmode="numeric" autocomplete="off"><small class="err" id="err-qe-sid"></small></div>
+              <div class="fld"><label for="qe-sname">الاسم الكامل<span class="req">*</span></label><input id="qe-sname" autocomplete="off"><small class="err" id="err-qe-sname"></small></div>
+              <div class="fld"><label for="qe-sgrade">الصف<span class="req">*</span></label><select id="qe-sgrade"></select></div>
+              <div class="fld"><label for="qe-scls">الفصل<span class="req">*</span></label><select id="qe-scls"></select></div>
+            </div>
+          </div>
+        </section>
+        <section class="qe-sec">
+          <h3>نوع القيد</h3>
+          <div class="seg" role="group" aria-label="نوع القيد">
+            <button type="button" data-act="qeKind" data-kind="referral" aria-pressed="true">إحالة من معلم</button>
+            <button type="button" data-act="qeKind" data-kind="violation" aria-pressed="false">مخالفة موثقة</button>
+          </div>
+          <p class="hint muted" id="qe-kind-hint" style="font-size:13px;margin-top:8px"></p>
+        </section>
+        <section class="qe-sec">
+          <div class="grid2">
+            <div class="fld"><label for="qe-date">التاريخ والوقت<span class="req">*</span></label><input id="qe-date" type="datetime-local"><small class="err" id="err-qe-date"></small></div>
+            <div class="fld" data-k="referral"><label for="qe-rcat">نوع الإحالة<span class="req">*</span></label><select id="qe-rcat"></select><small class="err" id="err-qe-rcat"></small></div>
+            <div class="fld" data-k="violation" hidden><label for="qe-vcat">فئة المخالفة<span class="req">*</span></label><select id="qe-vcat"></select><small class="err" id="err-qe-vcat"></small></div>
+            <div class="fld" data-k="referral"><label for="qe-teacher">المعلم المُحيل<span class="req">*</span></label><input id="qe-teacher" list="dl-teachers" autocomplete="off"><small class="err" id="err-qe-teacher"></small></div>
+            <div class="fld" data-k="referral"><label for="qe-subject">المادة<span class="req">*</span></label><input id="qe-subject" list="dl-subjects" autocomplete="off"><small class="err" id="err-qe-subject"></small></div>
+            <div class="fld" data-k="referral"><label for="qe-rsrc">مكان الملاحظة</label><select id="qe-rsrc"></select></div>
+            <div class="fld" data-k="violation" hidden><label for="qe-evidence">الدليل أو المصدر<span class="req">*</span></label><input id="qe-evidence" autocomplete="off" placeholder="مثال: سجل الحضور، إفادة المعلم المناوب"><small class="err" id="err-qe-evidence"></small></div>
+            <div class="fld" data-k="violation" hidden><label for="qe-verif">حالة التحقق</label><select id="qe-verif"></select></div>
+            <div class="fld" data-k="violation" hidden><label for="qe-class">التصنيف الرسمي (عند الانطباق)</label><select id="qe-class"></select></div>
+            <div class="fld" data-k="violation" hidden><label for="qe-rel">إحالة مرتبطة</label><select id="qe-rel"><option value="">— بدون —</option></select></div>
+            <div class="fld wide"><label for="qe-desc">الوصف<span class="req">*</span></label>
+              <div class="ta-wrap"><textarea id="qe-desc" rows="3" placeholder="صف ما حدث بدقة وحياد"></textarea><button type="button" class="mic" data-act="voice" data-target="qe-desc" aria-label="إملاء صوتي للوصف" title="إملاء صوتي"><svg class="i"><use href="#i-mic"/></svg></button></div>
+              <small class="err" id="err-qe-desc"></small></div>
+            <div class="fld" data-k="referral"><label for="qe-init">الإجراء الأولي</label><input id="qe-init" autocomplete="off" placeholder="مثال: تنبيه شفهي من المعلم"></div>
+            <div class="fld" data-k="violation" hidden><label for="qe-vact">إجراء إداري أولي (اختياري)</label><select id="qe-vact"></select></div>
+            <div class="fld"><label for="qe-follow">تاريخ المتابعة (اختياري)</label><input id="qe-follow" type="date"><small class="hint">تُنشأ مهمة متابعة بهذا التاريخ.</small></div>
+            <div class="fld wide"><label for="qe-notes">ملاحظات داخلية<span class="int">داخلي</span></label><textarea id="qe-notes" rows="2" placeholder="لا تظهر في تقرير ولي الأمر"></textarea></div>
+          </div>
+        </section>
+      </div>
+      <div id="qe-review" class="qe-review" hidden></div>
+      <div id="qe-done" class="qe-done" hidden></div>
+    </div>
+    <footer id="qe-foot"></footer>
+  </form>
+</dialog>
+
+<!-- Generic form dialog -->
+<dialog id="fm" aria-labelledby="fm-title">
+  <form class="dlg" id="fm-form" novalidate>
+    <header><h2 id="fm-title"></h2><button type="button" class="icon-btn" data-act="closeDlg" aria-label="إغلاق"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="bd"><div id="fm-intro"></div><div class="grid2" id="fm-fields"></div></div>
+    <footer><span class="muted" style="font-size:13px" id="fm-foot-note"></span><div class="btns"><button type="button" class="btn" data-act="closeDlg">إلغاء</button><button type="submit" class="btn pri" id="fm-submit">حفظ</button></div></footer>
+  </form>
+</dialog>
+
+<!-- Voice consent dialog -->
+<dialog id="vc" aria-labelledby="vc-title">
+  <div class="dlg">
+    <header><h2 id="vc-title">قبل استخدام الإملاء الصوتي</h2></header>
+    <div class="bd" style="display:grid;gap:10px">
+      <p>يحوّل الإملاء الصوتي كلامك إلى نص عربي قابل للتعديل باستخدام خدمة التعرّف على الكلام المدمجة في المتصفح.</p>
+      <div class="notice gold"><svg class="i"><use href="#i-alert"/></svg><span>في بعض المتصفحات (مثل Chrome) تُرسَل الأصوات إلى خدمة سحابية تابعة لمزوّد المتصفح لتحويلها إلى نص. تجنّب نطق بيانات تعريفية غير ضرورية، واكتفِ بوصف الواقعة.</span></div>
+      <p>لا يحفظ رَصْد أي تسجيل صوتي، ولا يُحفظ أي قيد قبل مراجعتك وتأكيدك.</p>
+    </div>
+    <footer><span></span><div class="btns"><button type="button" class="btn" data-act="vcNo">لا، سأكتب يدوياً</button><button type="button" class="btn pri" data-act="vcYes">موافق، ابدأ الإملاء</button></div></footer>
+  </div>
+</dialog>
+
+<datalist id="dl-teachers"></datalist>
+<datalist id="dl-subjects"></datalist>
+<div class="toasts" id="toasts" aria-live="assertive"></div>
+<div id="print"></div>
+
+<script>
+'use strict';
+{
+/* =====================================================================
+   MODULE 1 — UTILITIES
+   ===================================================================== */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico=(n,cls='i')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const uid=p=>{const a=new Uint8Array(4);crypto.getRandomValues(a);return `${p}-${Date.now().toString(36).toUpperCase()}${[...a].map(x=>(x%36).toString(36)).join('').toUpperCase()}`};
+const norm=s=>String(s||'').toLowerCase().replace(/[ً-ٰٟـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+const pad=n=>String(n).padStart(2,'0');
+const dKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dtKey=d=>`${dKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const addDays=(n,b=new Date())=>{const d=new Date(b);d.setDate(d.getDate()+n);return d};
+const today=()=>dKey(new Date());
+/* Dates are stored as local "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM"; system timestamps as ISO. */
+const parse=s=>{if(!s)return null;if(s.length>16)return new Date(s);const[a,b]=s.split('T');const[y,m,d]=a.split('-').map(Number);const[hh,mm]=(b||'00:00').split(':').map(Number);return new Date(y,m-1,d,hh,mm)};
+const dk=s=>!s?'':(s.length>16?dKey(new Date(s)):s.slice(0,10));
+const ts=s=>{const d=parse(s);return d?d.getTime():0};
+const hasTime=s=>!!s&&s.includes('T');
+const LOC='ar-SA-u-ca-gregory-nu-latn';
+const fG=new Intl.DateTimeFormat(LOC,{day:'numeric',month:'long',year:'numeric'});
+const fGs=new Intl.DateTimeFormat(LOC,{day:'numeric',month:'short'});
+const fW=new Intl.DateTimeFormat(LOC,{weekday:'long'});
+const fH=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'long',year:'numeric'});
+const fT=new Intl.DateTimeFormat('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit'});
+const fmtD=s=>s?fG.format(parse(s)):'—';
+const fmtDs=s=>s?fGs.format(parse(s)):'—';
+const fmtH=s=>s?fH.format(parse(s)):'—';
+const fmtT=s=>hasTime(s)||(s&&s.length>16)?fT.format(parse(s)):'';
+const fmtDT=s=>s?`${fmtD(s)}${fmtT(s)?' — '+fmtT(s):''}`:'—';
+const daysFrom=s=>{const a=parse(today()),b=parse(dk(s));return Math.round((b-a)/864e5)};
+const rel=s=>{if(!s)return'';const n=daysFrom(s);if(n===0)return'اليوم';if(n===-1)return'أمس';if(n===1)return'غداً';if(n===-2)return'قبل يومين';if(n===2)return'بعد يومين';return n<0?`قبل ${-n} ${-n<=10?'أيام':'يوماً'}`:`بعد ${n} ${n<=10?'أيام':'يوماً'}`};
+const plural=(n,one,two,few,many)=>n===1?one:n===2?two:n>=3&&n<=10?`${n} ${few}`:`${n} ${many}`;
+const opts=o=>o.map(x=>Array.isArray(x)?x:[x,x]);
+
+/* =====================================================================
+   MODULE 2 — DOMAIN VOCABULARY
+   ===================================================================== */
+const V={
+  grades:['الأول المتوسط','الثاني المتوسط','الثالث المتوسط'],
+  classes:['1','2','3','4','5','6'],
+  subjects:['الرياضيات','العلوم','اللغة الإنجليزية','لغتي','الدراسات الاجتماعية','الدراسات الإسلامية','التربية البدنية','المهارات الرقمية','التربية الفنية','التفكير الناقد'],
+  refCats:['سلوك غير لائق داخل الفصل','عدم الانتباه أو كثرة الحديث','عدم إحضار الكتب والأدوات','عدم أداء الواجبات','استخدام الجوال أثناء الحصة','التأخر عن الحصة','رفض المشاركة في الحصة','الإساءة لزميل','أخرى'],
+  refSources:['حصة دراسية','الفسحة','المناوبة','النشاط','الطابور الصباحي','أخرى'],
+  refStatus:['جديدة','قيد المعالجة','تمت المعالجة','أُغلقت دون إجراء'],
+  violCats:['التأخر الصباحي','الغياب دون عذر','الهروب من الحصة','إحضار الجوال واستخدامه','الإساءة اللفظية أو عدم الاحترام','مشاجرة أو اعتداء','إتلاف الممتلكات','مخالفة الزي المدرسي','أخرى'],
+  verif:['بانتظار التحقق','مؤكدة','غير مثبتة'],
+  classes2:['','الدرجة الأولى','الدرجة الثانية','الدرجة الثالثة','الدرجة الرابعة','الدرجة الخامسة','غير مصنفة'],
+  actTypes:['تنبيه شفهي','تعهد خطي','استدعاء ولي الأمر','اجتماع مع ولي الأمر','إحالة إلى الموجّه الطلابي','خطة متابعة سلوكية','إجراء وفق قواعد السلوك والمواظبة','أخرى'],
+  notify:['لم يُبلَّغ بعد','تم الإبلاغ','غير مطلوب'],
+  commMethods:['اتصال هاتفي','رسالة نصية','حضور شخصي','خطاب رسمي','منصة إلكترونية'],
+  taskStatus:['مفتوحة','مكتملة','ملغاة'],
+  undTypes:['تعهد طالب','تعهد ولي أمر','التزام سلوكي'],
+  undStatus:['ساري','رُوجع — ملتزم','رُوجع — غير ملتزم','منتهٍ'],
+  caseCats:['سلوك صفي','سلوك عام','مواظبة','تحصيل وواجبات','أخرى'],
+  caseStatus:['مفتوحة','قيد المتابعة','بانتظار التحقق','تحت المراجعة','مغلقة'],
+};
+const TYPES={
+  referral:{l:'إحالة معلم',coll:'referrals'},
+  violation:{l:'مخالفة',coll:'violations'},
+  action:{l:'إجراء إداري',coll:'actions'},
+  comm:{l:'تواصل مع ولي الأمر',coll:'communications'},
+  undertaking:{l:'تعهد',coll:'undertakings'},
+  task:{l:'مراجعة متابعة',coll:'tasks'},
+  casechg:{l:'تغيير حالة الملف',coll:'cases'},
+};
+const stClass=s=>{
+  if(/بانتظار|جديدة|^مفتوحة$|ساري|لم يُبلَّغ|متأخرة|مطلوبة/.test(s))return'warn';
+  if(/قيد|تحت المراجعة/.test(s))return'prog';
+  if(/مكتملة|تمت|مغلقة|مغلق|ملتزم$|تم الإبلاغ|منفذ/.test(s)&&!/غير ملتزم/.test(s))return'done';
+  if(/غير مثبتة|ملغاة|غير ملتزم/.test(s))return'neg';
+  return'mut';
+};
+const st=s=>s?`<span class="st ${stClass(s)}">${h(s)}</span>`:'';
+const PFX={students:'STU',referrals:'REF',violations:'VIO',actions:'ACT',communications:'COM',tasks:'TSK',undertakings:'UND',cases:'CAS',audit:'LOG'};
+const COLLS=['students','referrals','violations','actions','communications','tasks','undertakings','cases','audit'];
+
+/* =====================================================================
+   MODULE 3 — SYNTHETIC DEMO DATA (fictional students only)
+   ===================================================================== */
+function seedDemo(){
+  const db={v:1,seededOn:today()};COLLS.forEach(c=>db[c]=[]);
+  const D=(o,hh=8,mm=0)=>{const d=addDays(o);d.setHours(hh,mm,0,0);return dtKey(d)};
+  const Dd=o=>dKey(addDays(o));
+  const now=new Date().toISOString();
+  const base={demo:true,createdAt:now,updatedAt:now};
+  const S=(id,name,grade,cls)=>db.students.push({...base,id,name,grade,cls,active:true});
+  const R=(id,studentId,date,teacher,subject,category,description,status,initialAction='',notes='',source='حصة دراسية')=>db.referrals.push({...base,id,studentId,date,teacher,subject,category,description,source,initialAction,notes,status,createdAt:date});
+  const Vi=(id,studentId,date,category,description,evidence,verification,classification,relatedReferral,adminNotes,recordStatus='مفتوح')=>db.violations.push({...base,id,studentId,date,category,description,evidence,verification,classification,relatedReferral,adminNotes,recordStatus,createdAt:date});
+  const A=(id,studentId,date,type,description,related,parentNotified,outcome,documentation='')=>db.actions.push({...base,id,studentId,date,type,description,related,responsible:'وكيل شؤون الطلاب',parentNotified,outcome,documentation,createdAt:date});
+  const M=(id,studentId,date,method,contact,summary,response,followUpRequired,nextDate='')=>db.communications.push({...base,id,studentId,date,method,contact,summary,response,followUpRequired,nextDate,followUpDone:false,createdAt:date});
+  const T=(id,studentId,caseId,title,description,due,status='مفتوحة',completedAt='',outcome='')=>db.tasks.push({...base,id,studentId,caseId,title,description,due,status,completedAt,outcome});
+  const U=(id,studentId,date,type,summary,reviewDate,status,caseId)=>db.undertakings.push({...base,id,studentId,date,type,summary,reviewDate,status,caseId,createdAt:date});
+  const C=(id,studentId,title,category,referrals,violations,status,nextAction,nextDate,history,extra={})=>db.cases.push({...base,id,studentId,title,category,referrals,violations,responsible:'وكيل شؤون الطلاب',status,nextAction,nextDate,closedAt:'',closeReason:'',reopened:0,history,...extra});
+
+  S('900101','فيصل عبدالله الحربي','الثاني المتوسط','2');
+  S('900102','سلطان ماجد القحطاني','الأول المتوسط','1');
+  S('900103','عبدالرحمن سعد الغامدي','الثالث المتوسط','3');
+  S('900104','تركي ناصر الشهري','الثاني المتوسط','1');
+  S('900105','مشاري فهد العتيبي','الأول المتوسط','3');
+  S('900106','يزن خالد الزهراني','الثالث المتوسط','1');
+  S('900107','ريان أحمد المالكي','الثاني المتوسط','3');
+
+  // 900101 — three referrals from three teachers in 7 days, open case, pending verification
+  R('REF-D01','900101',D(-6,8,10),'أ. خالد العمري','الرياضيات','عدم الانتباه أو كثرة الحديث','تحدّث مع زميله بشكل متكرر أثناء شرح الدرس رغم التنبيه مرتين.','تمت المعالجة','تنبيه شفهي من المعلم');
+  R('REF-D02','900101',D(-3,10,40),'أ. ماجد الشمري','اللغة الإنجليزية','عدم إحضار الكتب والأدوات','لم يُحضر الكتاب ولا الدفتر للمرة الثالثة هذا الشهر.','قيد المعالجة','تسجيل ملاحظة في سجل المعلم');
+  R('REF-D03','900101',D(-1,11,20),'أ. سعيد الدوسري','العلوم','سلوك غير لائق داخل الفصل','رفض الجلوس في مقعده المخصص وجادل المعلم بصوت مرتفع.','جديدة','إخراج الطالب إلى مكتب الوكيل','المعلم يطلب لقاءً قصيراً مع الوكيل لاستكمال الإفادة.');
+  Vi('VIO-D01','900101',D(-1,11,20),'الإساءة اللفظية أو عدم الاحترام','الجدال مع معلم العلوم بصوت مرتفع ورفض التوجيه داخل الفصل.','إفادة المعلم المُحيل','بانتظار التحقق','','REF-D03','يُستمع لإفادة الطالب قبل اعتماد التوثيق.');
+  C('CAS-D01','900101','متابعة الانضباط الصفي','سلوك صفي',['REF-D01','REF-D02','REF-D03'],['VIO-D01'],'قيد المتابعة','جلسة استماع مع الطالب ثم التواصل مع ولي الأمر',Dd(0),[{at:D(-3,12,0),from:'',to:'مفتوحة',note:'فتح الملف بعد الإحالة الثانية'},{at:D(-1,12,30),from:'مفتوحة',to:'قيد المتابعة',note:'ورود إحالة ثالثة من معلم العلوم'}]);
+  M('COM-D01','900101',D(-3,13,5),'اتصال هاتفي','والد الطالب','إبلاغ ولي الأمر بتكرار عدم إحضار الكتب والأدوات.','وعد بمتابعة تجهيز الحقيبة يومياً.',true,Dd(-1));
+  T('TSK-D01','900101','CAS-D01','التحقق من إحضار الأدوات لمدة أسبوع','سؤال معلم اللغة الإنجليزية عن التزام الطالب بإحضار الكتاب.',Dd(-1));
+  T('TSK-D02','900101','CAS-D01','جلسة استماع مع الطالب','الاستماع لإفادة الطالب حول واقعة حصة العلوم.',Dd(0));
+
+  // 900102 — morning lateness, verified, undertaking
+  Vi('VIO-D02','900102',D(-12,7,25),'التأخر الصباحي','تأخر عن الطابور الصباحي 25 دقيقة.','سجل الحضور الإلكتروني','مؤكدة','الدرجة الأولى','','', 'مغلق');
+  Vi('VIO-D03','900102',D(-5,7,30),'التأخر الصباحي','تأخر 20 دقيقة للمرة الثالثة خلال أسبوعين.','سجل الحضور الإلكتروني','مؤكدة','الدرجة الأولى','','');
+  A('ACT-D01','900102',D(-5,9,0),'تعهد خطي','توقيع الطالب تعهداً بالحضور قبل بدء الطابور الصباحي.','VIO-D03','تم الإبلاغ','وقّع الطالب التعهد','نموذج التعهد محفوظ في الملف الورقي للطالب');
+  M('COM-D02','900102',D(-5,10,15),'رسالة نصية','والدة الطالب','إبلاغ بتكرار التأخر الصباحي وتوقيع الطالب تعهداً.','أفادت بأن التأخر بسبب المواصلات وستعمل على معالجته.',false);
+  C('CAS-D02','900102','تأخر صباحي متكرر','مواظبة',[],['VIO-D02','VIO-D03'],'قيد المتابعة','مراجعة سجل الحضور الأسبوعي',Dd(2),[{at:D(-5,9,30),from:'',to:'مفتوحة',note:'تكرار التأخر'},{at:D(-5,10,30),from:'مفتوحة',to:'قيد المتابعة',note:'توقيع التعهد وإبلاغ ولي الأمر'}]);
+  U('UND-D01','900102',Dd(-5),'تعهد طالب','الالتزام بالحضور قبل الساعة 6:45 صباحاً.',Dd(9),'ساري','CAS-D02');
+  T('TSK-D03','900102','CAS-D02','مراجعة سجل الحضور الأسبوعي','مطابقة أوقات الحضور خلال الأسبوع الحالي.',Dd(0));
+  T('TSK-D04','900102','CAS-D02','التأكد من حفظ نموذج التعهد','حفظ النموذج الموقّع في الملف.',Dd(-4),'مكتملة',D(-4,11,0),'تم الحفظ في الملف الورقي');
+
+  // 900103 — case closed then reopened, no next action
+  R('REF-D04','900103',D(-30,9,15),'أ. حسن البلوي','الدراسات الاجتماعية','استخدام الجوال أثناء الحصة','استخدام الجوال أثناء الحصة وتصوير السبورة دون إذن.','تمت المعالجة','سحب الجهاز وتسليمه للوكيل');
+  Vi('VIO-D04','900103',D(-30,9,15),'إحضار الجوال واستخدامه','استخدام الجوال داخل الفصل أثناء الحصة.','إفادة المعلم واستلام الجهاز','مؤكدة','الدرجة الثانية','REF-D04','', 'مغلق');
+  A('ACT-D02','900103',D(-29,8,30),'استدعاء ولي الأمر','استدعاء ولي الأمر لاستلام الجهاز وإطلاعه على الواقعة.','VIO-D04','تم الإبلاغ','حضر ولي الأمر واستلم الجهاز');
+  R('REF-D05','900103',D(-2,12,0),'أ. عبدالله القرني','لغتي','استخدام الجوال أثناء الحصة','لوحظ الجوال بيد الطالب أثناء الاختبار القصير.','جديدة','');
+  C('CAS-D03','900103','استخدام الجوال في الفصل','سلوك صفي',['REF-D04','REF-D05'],['VIO-D04'],'قيد المتابعة','','',[{at:D(-30,10,0),from:'',to:'مفتوحة',note:'فتح الملف'},{at:D(-20,10,0),from:'مفتوحة',to:'مغلقة',note:'التزام الطالب لمدة أسبوعين'},{at:D(-2,12,30),from:'مغلقة',to:'قيد المتابعة',note:'إعادة الفتح: إحالة جديدة في الموضوع نفسه'}],{reopened:1});
+
+  // 900104 — single referral, parent follow-up upcoming
+  R('REF-D06','900104',D(-4,9,50),'أ. إبراهيم الجهني','التربية البدنية','رفض المشاركة في الحصة','امتنع عن المشاركة في الحصة العملية دون إبداء سبب.','قيد المعالجة','نقاش قصير مع الطالب','','حصة دراسية');
+  M('COM-D03','900104',D(-4,12,0),'اتصال هاتفي','والد الطالب','الاستفسار عن سبب امتناع الطالب عن المشاركة في الحصة العملية.','أفاد بوجود إصابة سابقة في الكاحل وسيُحضر تقريراً طبياً.',true,Dd(3));
+
+  // 900105 — verified fight, case under review without next action
+  Vi('VIO-D05','900105',D(-9,10,5),'مشاجرة أو اعتداء','شجار مع زميل في الفسحة نتج عنه دفع متبادل دون إصابات.','إفادة المعلم المناوب وإفادتا الطالبين','مؤكدة','الدرجة الثالثة','','تم الاستماع للطرفين؛ للطرف الآخر ملف مستقل.');
+  A('ACT-D03','900105',D(-9,11,0),'إحالة إلى الموجّه الطلابي','إحالة الطالب إلى الموجّه الطلابي لجلسات إرشادية.','VIO-D05','تم الإبلاغ','عُقدت جلستان إرشاديتان');
+  A('ACT-D04','900105',D(-8,9,0),'اجتماع مع ولي الأمر','اجتماع مع ولي الأمر لمناقشة الواقعة والإجراءات المتخذة.','VIO-D05','تم الإبلاغ','حضر ولي الأمر ووُقّع محضر الاجتماع','محضر اجتماع مؤرخ');
+  M('COM-D04','900105',D(-8,9,0),'حضور شخصي','والد الطالب','اجتماع لمناقشة الواقعة والإجراءات المتخذة.','متعاون، وطلب إشعاره بأي ملاحظة لاحقة.',true,Dd(-2));
+  U('UND-D02','900105',Dd(-8),'تعهد ولي أمر','متابعة سلوك الطالب والتواصل مع المدرسة أسبوعياً.',Dd(-1),'ساري','CAS-D04');
+  C('CAS-D04','900105','واقعة شجار في الفسحة','سلوك عام',[],['VIO-D05'],'تحت المراجعة','','',[{at:D(-9,10,30),from:'',to:'مفتوحة',note:'فتح الملف'},{at:D(-6,10,0),from:'مفتوحة',to:'تحت المراجعة',note:'بانتظار تقرير الموجّه الطلابي'}]);
+
+  // 900106 — fresh referral today
+  R('REF-D07','900106',D(0,7,50),'أ. خالد العمري','الرياضيات','عدم أداء الواجبات','لم يسلّم واجبات الوحدة الثالثة.','جديدة','');
+
+  // 900107 — closed case
+  R('REF-D08','900107',D(-25,10,0),'أ. سعيد الدوسري','العلوم','سلوك غير لائق داخل الفصل','إصدار أصوات متكررة أثناء الحصة.','تمت المعالجة','تنبيه من المعلم');
+  A('ACT-D05','900107',D(-24,9,0),'تنبيه شفهي','تنبيه الطالب وتوضيح التوقعات السلوكية داخل الفصل.','REF-D08','غير مطلوب','التزم الطالب');
+  C('CAS-D05','900107','متابعة سلوك صفي','سلوك صفي',['REF-D08'],[],'مغلقة','','',[{at:D(-24,9,30),from:'',to:'مفتوحة',note:'فتح الملف'},{at:D(-10,9,0),from:'مفتوحة',to:'مغلقة',note:'التزام الطالب خلال فترة المتابعة'}],{closedAt:Dd(-10),closeReason:'التزام الطالب خلال فترة المتابعة (أسبوعان)'});
+  T('TSK-D05','900107','CAS-D05','متابعة سلوك الطالب أسبوعين','سؤال معلم العلوم أسبوعياً.',Dd(-11),'مكتملة',D(-10,8,40),'أفاد المعلم بالتزام الطالب');
+
+  db.audit.push({id:'LOG-SEED',at:now,op:'تهيئة',coll:'system',docId:'',studentId:'',summary:'إنشاء بيانات تجريبية وهمية'});
+  return db;
+}
+
+/* =====================================================================
+   MODULE 4 — DATA ACCESS LAYER (adapters)
+   UI never talks to storage directly; it uses Store, which delegates to an adapter.
+   Adapter contract: kind, list(coll), put(coll, doc), subscribe(cb)?, dispose()?
+   ===================================================================== */
+const LS={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
+
+/* Demo adapter — fictional data only, kept in this browser. NOT for real student records. */
+class DemoAdapter{
+  constructor(){this.kind='demo';this.key='rasd.demo.v1';let d=null;try{d=JSON.parse(LS.get(this.key))}catch{}this.db=d&&d.v===1?d:seedDemo();this.persist()}
+  persist(){LS.set(this.key,JSON.stringify(this.db))}
+  async list(c){return structuredClone(this.db[c]||[])}
+  async put(c,doc){const a=this.db[c]||(this.db[c]=[]);const i=a.findIndex(x=>x.id===doc.id);if(i<0)a.push(structuredClone(doc));else a[i]=structuredClone(doc);this.persist()}
+  reset(){this.db=seedDemo();this.persist()}
+}
+
+/* Firestore adapter — PREPARED, NOT VERIFIED.
+   Requires: a Firebase config supplied by the user, Email/Password auth enabled,
+   approved security rules restricting rasd_users/{uid}/** to the signed-in owner, and hosting on an authorized domain.
+   Data path: rasd_users/{uid}/{collection}/{docId} with stable document IDs. */
+class FirestoreAdapter{
+  constructor(config){this.kind='firebase';this.config=config;this.unsubs=[]}
+  async connect(){
+    const B='https://www.gstatic.com/firebasejs/10.12.2/';
+    const [app,auth,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+    this.m={...auth,...fs};
+    this.app=app.getApps().find(a=>a.name==='rasd')||app.initializeApp(this.config,'rasd');
+    this.auth=auth.getAuth(this.app);this.db=fs.getFirestore(this.app);
+  }
+  async signIn(email,password){const c=await this.m.signInWithEmailAndPassword(this.auth,email,password);this.uid=c.user.uid;this.email=c.user.email}
+  async signOut(){this.dispose();if(this.auth)await this.m.signOut(this.auth)}
+  col(c){return this.m.collection(this.db,'rasd_users',this.uid,c)}
+  async list(c){const s=await this.m.getDocs(this.col(c));return s.docs.map(d=>d.data())}
+  async put(c,doc){await this.m.setDoc(this.m.doc(this.col(c),doc.id),doc,{merge:true})}
+  subscribe(cb,onErr){this.unsubs=COLLS.map(c=>this.m.onSnapshot(this.col(c),s=>cb(c,s.docs.map(d=>d.data())),e=>onErr&&onErr(e)))}
+  dispose(){this.unsubs.forEach(u=>{try{u()}catch{}});this.unsubs=[]}
+}
+
+/* Store — in-memory cache + audit trail, synchronous reads for the UI. */
+const Store={
+  adapter:null,cache:{},subs:new Set(),
+  async use(adapter){
+    if(this.adapter&&this.adapter.dispose)this.adapter.dispose();
+    this.adapter=adapter;const c={};
+    for(const k of COLLS)c[k]=await adapter.list(k);
+    this.cache=c;
+    if(adapter.subscribe)adapter.subscribe((k,docs)=>{this.cache[k]=docs;this.emit()},e=>toast('تعذّرت المزامنة: '+safeErr(e),'err'));
+    this.emit();
+  },
+  all(c){return this.cache[c]||[]},
+  get(c,id){return id?this.all(c).find(d=>d.id===id):undefined},
+  where(c,f){return this.all(c).filter(f)},
+  async save(c,doc,summary){
+    const now=new Date().toISOString();const isNew=!this.get(c,doc.id);
+    doc.updatedAt=now;if(isNew&&!doc.createdAt)doc.createdAt=now;
+    await this.adapter.put(c,doc);
+    const arr=this.cache[c]||(this.cache[c]=[]);const i=arr.findIndex(x=>x.id===doc.id);
+    if(i<0)arr.push(structuredClone(doc));else arr[i]=structuredClone(doc);
+    const log={id:uid('LOG'),at:now,op:isNew?'إنشاء':'تعديل',coll:c,docId:doc.id,studentId:c==='students'?doc.id:(doc.studentId||''),summary:summary||''};
+    await this.adapter.put('audit',log);this.cache.audit.push(log);
+    return doc;
+  },
+  on(f){this.subs.add(f)},
+  emit(){this.subs.forEach(f=>f())},
+};
+const safeErr=e=>{const c=e&&e.code?String(e.code):'';const map={'auth/invalid-credential':'بيانات الدخول غير صحيحة','auth/user-not-found':'المستخدم غير موجود','auth/wrong-password':'كلمة المرور غير صحيحة','auth/network-request-failed':'تعذّر الاتصال بالشبكة','permission-denied':'رُفض الوصول وفق قواعد الأمان','auth/unauthorized-domain':'النطاق غير مصرّح به في إعدادات Firebase','auth/operation-not-allowed':'تسجيل الدخول بالبريد غير مفعّل في المشروع'};return map[c]||(c?`رمز الخطأ: ${c}`:'خطأ غير متوقع')};
+
+/* =====================================================================
+   MODULE 5 — DOMAIN QUERIES
+   ===================================================================== */
+const Q={
+  student:id=>Store.get('students',id),
+  recs(sid){const f=c=>Store.where(c,r=>r.studentId===sid);return{referrals:f('referrals'),violations:f('violations'),actions:f('actions'),communications:f('communications'),tasks:f('tasks'),undertakings:f('undertakings'),cases:f('cases')}},
+  openTasks:()=>Store.where('tasks',t=>t.status==='مفتوحة'),
+  activeCases:()=>Store.where('cases',c=>c.status!=='مغلقة'),
+  recentRefs(sid,days=7){const from=dKey(addDays(-days+1));return Store.where('referrals',r=>r.studentId===sid&&dk(r.date)>=from)},
+  documented:v=>v.verification!=='غير مثبتة',
+  label(id){
+    if(!id)return'';
+    const r=Store.get('referrals',id);if(r)return`إحالة ${fmtDs(r.date)} — ${r.teacher}`;
+    const v=Store.get('violations',id);if(v)return`مخالفة ${fmtDs(v.date)} — ${v.category}`;
+    const c=Store.get('cases',id);if(c)return`ملف: ${c.title}`;
+    return id;
+  },
+  collOf(id){for(const c of ['referrals','violations','cases','actions','communications','tasks','undertakings']){if(Store.get(c,id))return c}return''},
+  caseStatusOf(sid){const cs=Store.where('cases',c=>c.studentId===sid).sort((a,b)=>ts(b.updatedAt)-ts(a.updatedAt));const a=cs.find(c=>c.status!=='مغلقة');return a?a.status:cs.length?'لا يوجد ملف مفتوح':'لا يوجد ملف متابعة'},
+  lastAt(sid){const e=Q.events(sid);return e.length?e[0].at:''},
+  events(sid){
+    const E=[];const R=Q.recs(sid);
+    const actFor=id=>R.actions.filter(a=>a.related===id).map(a=>a.type).join('، ');
+    R.referrals.forEach(r=>E.push({key:'referrals:'+r.id,type:'referral',at:r.date,title:`${r.category}`,desc:r.description,source:`${r.teacher} — ${r.subject}${r.source?' ('+r.source+')':''}`,action:[r.initialAction,actFor(r.id)].filter(Boolean).join('؛ ')||'—',status:r.status,teacher:r.teacher,subject:r.subject,cat:'',sid}));
+    R.violations.forEach(v=>E.push({key:'violations:'+v.id,type:'violation',at:v.date,title:v.category,desc:v.description,source:v.evidence||'—',action:actFor(v.id)||'—',status:v.verification+(v.recordStatus==='مغلق'?' · السجل مغلق':''),cat:v.category,sid}));
+    R.actions.forEach(a=>E.push({key:'actions:'+a.id,type:'action',at:a.date,title:a.type,desc:a.description,source:a.responsible,action:a.outcome||'—',status:a.outcome?'منفذ':'قيد التنفيذ',sid}));
+    R.communications.forEach(m=>E.push({key:'communications:'+m.id,type:'comm',at:m.date,title:`${m.method} — ${m.contact}`,desc:m.summary,source:m.contact,action:m.response||'—',status:m.followUpRequired?(m.followUpDone?'تمت المتابعة':'متابعة مطلوبة '+fmtDs(m.nextDate)):'لا تتطلب متابعة',sid}));
+    R.undertakings.forEach(u=>E.push({key:'undertakings:'+u.id,type:'undertaking',at:u.date,title:u.type,desc:u.summary,source:'وكيل شؤون الطلاب',action:'موعد المراجعة: '+fmtD(u.reviewDate),status:u.status,sid}));
+    R.tasks.filter(t=>t.status!=='مفتوحة'&&t.completedAt).forEach(t=>E.push({key:'tasks:'+t.id,type:'task',at:t.completedAt,title:t.title,desc:t.description,source:t.caseId?Q.label(t.caseId):'متابعة',action:t.outcome||'—',status:t.status,sid}));
+    R.cases.forEach(c=>(c.history||[]).forEach((x,i)=>E.push({key:`cases:${c.id}:${i}`,type:'casechg',at:x.at,title:`${c.title}: ${x.from?x.from+' ← ':''}${x.to}`,desc:x.note||'',source:'وكيل شؤون الطلاب',action:'—',status:x.to,sid})));
+    return E.sort((a,b)=>ts(b.at)-ts(a.at));
+  },
+  metrics(){
+    const t=today(),wk=dKey(addDays(-6));
+    const open=Q.openTasks();
+    return{
+      active:Q.activeCases().length,
+      recent:new Set(Store.where('referrals',r=>dk(r.date)>=wk).map(r=>r.studentId)).size,
+      verif:Store.where('violations',v=>v.verification==='بانتظار التحقق').length,
+      today:open.filter(x=>x.due===t).length,
+      overdue:open.filter(x=>x.due&&x.due<t).length,
+      noNext:Q.activeCases().filter(c=>!c.nextAction).length,
+      reopened:Q.activeCases().filter(c=>c.reopened>0).length,
+      comm:Store.where('communications',m=>m.followUpRequired&&!m.followUpDone).length,
+    };
+  },
+  queue(){
+    const t=today(),I=[];const nm=id=>(Q.student(id)||{}).name||id;
+    Q.openTasks().forEach(x=>{if(x.due<t)I.push({p:0,k:'late',kl:'مهمة متأخرة',sid:x.studentId,name:nm(x.studentId),txt:x.title,date:x.due,act:'completeTask',id:x.id,btn:'إنجاز'});else if(x.due===t)I.push({p:1,k:'today',kl:'مهمة اليوم',sid:x.studentId,name:nm(x.studentId),txt:x.title,date:x.due,act:'completeTask',id:x.id,btn:'إنجاز'})});
+    Store.where('communications',m=>m.followUpRequired&&!m.followUpDone&&m.nextDate&&m.nextDate<=t).forEach(m=>I.push({p:m.nextDate<t?0:1,k:'comm',kl:'متابعة مع ولي الأمر',sid:m.studentId,name:nm(m.studentId),txt:m.summary,date:m.nextDate,act:'commDone',id:m.id,btn:'تسجيل المتابعة'}));
+    Store.where('violations',v=>v.verification==='بانتظار التحقق').forEach(v=>I.push({p:2,k:'wait',kl:'مخالفة بانتظار التحقق',sid:v.studentId,name:nm(v.studentId),txt:v.category,date:dk(v.date),act:'verify',id:v.id,btn:'التحقق'}));
+    Store.where('undertakings',u=>u.status==='ساري'&&u.reviewDate&&u.reviewDate<=t).forEach(u=>I.push({p:2,k:'wait',kl:'مراجعة تعهد',sid:u.studentId,name:nm(u.studentId),txt:u.summary,date:u.reviewDate,act:'reviewUnd',id:u.id,btn:'مراجعة'}));
+    Q.activeCases().forEach(c=>{if(!c.nextAction)I.push({p:3,k:'case',kl:'ملف دون إجراء تالٍ',sid:c.studentId,name:nm(c.studentId),txt:c.title,date:'',act:'nextAction',id:c.id,btn:'تحديد الإجراء'});else if(c.nextDate&&c.nextDate<t)I.push({p:1,k:'late',kl:'إجراء تالٍ متأخر',sid:c.studentId,name:nm(c.studentId),txt:`${c.title}: ${c.nextAction}`,date:c.nextDate,act:'nextAction',id:c.id,btn:'تحديث'})});
+    return I.sort((a,b)=>a.p-b.p||String(a.date).localeCompare(String(b.date)));
+  },
+};
+
+/* =====================================================================
+   MODULE 6 — APP STATE, ROUTER, PREFERENCES
+   ===================================================================== */
+const S={view:'desk',sid:null,sel:null,stuQ:'',stuGrade:'',stuSort:'last',tl:{from:'',to:'',type:'',teacher:'',subject:'',cat:'',status:'',asc:false},rp:null,booted:false};
+const Prefs={
+  d:(()=>{try{return JSON.parse(LS.get('rasd.prefs'))||{}}catch{return{}}})(),
+  get(k,def){return this.d[k]??def},
+  set(k,v){this.d[k]=v;LS.set('rasd.prefs',JSON.stringify(this.d))},
+};
+const VIEWS=['desk','students','student','followup','reports','settings'];
+function go(view,o={}){
+  if(!VIEWS.includes(view))view='desk';
+  if(view==='student'&&!Q.student(o.sid||S.sid))view='students';
+  S.view=view;if(o.sid)S.sid=o.sid;S.sel=o.sel||null;
+  if(view==='student'&&!o.keepFilters)S.tl={from:'',to:'',type:'',teacher:'',subject:'',cat:'',status:'',asc:false};
+  if(view==='reports'&&o.sid){S.rp=null;S.rpSid=o.sid}
+  const hash='#'+(view==='student'?'students':view);
+  if(location.hash!==hash)history.pushState({v:view},'',hash);
+  render(true);
+  if(S.sel)document.body.classList.toggle('ctx-open',matchMedia('(max-width:1280px)').matches);
+  else document.body.classList.remove('ctx-open');
+}
+window.addEventListener('popstate',()=>{const v=location.hash.slice(1)||'desk';if(v!==(S.view==='student'?'students':S.view))go(v)});
+
+/* =====================================================================
+   MODULE 7 — RENDERING SHELL
+   ===================================================================== */
+function render(top){
+  const main=$('#main');const y=main.scrollTop;
+  const cur=S.view==='student'?'students':S.view;
+  $$('[data-act=nav][data-view]').forEach(a=>{if(a.classList.contains('brand')||a.id==='mode-pill')return;a.setAttribute('aria-current',a.dataset.view===cur?'page':'false')});
+  try{main.innerHTML=VIEW[S.view]();}catch(e){console.error(e);main.innerHTML=`<div class="notice red">${ico('alert')}<span>حدث خطأ أثناء عرض هذه الصفحة. لم تتأثر البيانات المحفوظة.</span></div>`}
+  if(S.view==='student')renderTimeline();
+  if(S.view==='students')renderStudentRows();
+  if(S.view==='reports')renderReport();
+  renderCtx();renderChrome();
+  main.scrollTop=top?0:y;
+}
+function renderChrome(){
+  const m=Q.metrics();const b=$('#rail-badge');const n=m.overdue+m.today;b.hidden=!n;b.textContent=n;
+  const demo=Store.adapter&&Store.adapter.kind==='demo';
+  const pill=$('#mode-pill');pill.textContent=demo?'وضع تجريبي':'متصل — قيد التحقق';pill.classList.toggle('live',!demo);
+  const s=$('#strip');s.classList.toggle('live',!demo);
+  s.innerHTML=demo?`${ico('lock')}<span><b>وضع العرض التجريبي:</b> جميع الطلاب والبيانات المعروضة وهمية لأغراض التجربة، وتُحفظ في هذا المتصفح فقط. لا تُدخل بيانات طلاب حقيقية قبل ربط Firebase والتحقق من قواعد الأمان.</span>`
+    :`${ico('cloud')}<span><b>متصل بمشروع Firebase:</b> ${h(Store.adapter.config.projectId)} — ${h(Store.adapter.email||'')}. لا يُعدّ النظام جاهزاً للبيانات الحقيقية قبل مراجعة قواعد الأمان والاستضافة.</span>`;
+}
+const VIEW={};
+
+/* ---------- Desk ---------- */
+VIEW.desk=()=>{
+  const m=Q.metrics();const q=Q.queue();const now=new Date();
+  const L=(n,l,cls,act,f)=>`<button class="lg ${n?cls:'zero'}" data-act="${act}" ${f?`data-f="${f}"`:''}><b>${n}</b><span>${l}</span></button>`;
+  const head=q.length?`${plural(q.length,'بند واحد يحتاج','بندان يحتاجان','بنود تحتاج','بنداً يحتاج')} إجراءً منك اليوم`:'لا توجد بنود تحتاج إجراءً اليوم';
+  const wk=dKey(addDays(-6));
+  const byS={};Store.where('referrals',r=>dk(r.date)>=wk).forEach(r=>{(byS[r.studentId]||(byS[r.studentId]={n:0,t:new Set(),last:''})).n++;byS[r.studentId].t.add(r.teacher);if(r.date>byS[r.studentId].last)byS[r.studentId].last=r.date});
+  const rec=Object.entries(byS).sort((a,b)=>b[1].n-a[1].n||b[1].last.localeCompare(a[1].last));
+  return `
+  <div class="vh"><div><h1>${h(head)}</h1><p class="sub">${fW.format(now)} ${fG.format(now)} — ${fH.format(now)}</p></div>
+  <div class="btns"><button class="btn ctx-open-btn" data-act="ctxOpen">${ico('activity')}سجل النشاط</button><button class="btn pri" data-act="quick">${ico('plus')}قيد جديد</button></div></div>
+  <div class="ledger" role="group" aria-label="مؤشرات المتابعة">
+    ${L(m.overdue,'مهام متأخرة','hot','nav','followup')}
+    ${L(m.today,'مهام مستحقة اليوم','wait','nav','followup')}
+    ${L(m.verif,'مخالفات بانتظار التحقق','wait','nav','followup')}
+    ${L(m.comm,'تواصل مع أولياء الأمور بانتظار المتابعة','wait','nav','followup')}
+    ${L(m.noNext,'ملفات مفتوحة دون إجراء تالٍ','hot','nav','followup')}
+    ${L(m.active,'ملفات متابعة مفتوحة','','nav','students')}
+    ${L(m.reopened,'ملفات أُعيد فتحها بعد الإغلاق','wait','nav','followup')}
+    ${L(m.recent,'طلاب لديهم إحالات خلال 7 أيام','','nav','students')}
+  </div>
+  <div class="desk">
+    <section class="panel"><header><h2>قائمة القرار</h2><span class="cnt">مرتبة حسب الاستحقاق</span></header>
+      ${q.length?`<ul class="q">${q.map(i=>`<li>
+        <span class="k ${i.k}">${h(i.kl)}</span>
+        <div class="what"><a href="#students" data-act="openStudent" data-id="${h(i.sid)}">${h(i.name)}</a><p>${h(i.txt)}</p>${i.date?`<span class="due ${i.date<today()?'late':''}">${h(fmtD(i.date))} — ${h(rel(i.date))}</span>`:''}</div>
+        <button class="btn sm" data-act="${i.act}" data-id="${h(i.id)}">${h(i.btn)}</button></li>`).join('')}</ul>`:`<p class="empty">لا توجد مهام أو ملفات تتطلب إجراءً الآن.</p>`}
+    </section>
+    <section class="panel"><header><h2>إحالات آخر 7 أيام</h2><span class="cnt">وصف للسجل، لا تقييم للطالب</span></header>
+      ${rec.length?`<div class="scroll"><table class="t stack"><thead><tr><th>الطالب</th><th>الإحالات</th><th>المعلمون</th><th>آخرها</th></tr></thead><tbody>
+      ${rec.map(([sid,x])=>{const s=Q.student(sid)||{};return`<tr data-act="openStudent" data-id="${h(sid)}"><td data-l="الطالب"><b>${h(s.name||sid)}</b><br><small class="muted">${h(s.grade||'')} / ${h(s.cls||'')}</small></td><td data-l="الإحالات" class="n">${x.n}</td><td data-l="المعلمون" class="n">${x.t.size}</td><td data-l="آخرها" class="n">${h(rel(x.last))}</td></tr>`}).join('')}
+      </tbody></table></div>`:`<p class="empty">لا توجد إحالات خلال آخر 7 أيام.</p>`}
+    </section>
+  </div>`;
+};
+
+/* ---------- Students ---------- */
+VIEW.students=()=>`
+  <div class="vh"><div><h1>سجل الطلاب</h1><p class="sub">يُنشأ ملف الطالب عند تسجيل أول إحالة أو مخالفة فقط.</p></div><button class="btn pri" data-act="quick">${ico('plus')}قيد جديد</button></div>
+  <div class="toolbar">
+    <label class="sr" for="stu-q">تصفية بالاسم أو الرقم</label><input id="stu-q" class="inp" type="search" placeholder="تصفية بالاسم أو الرقم المدرسي" value="${h(S.stuQ)}" data-on="stuFilter">
+    <label class="sr" for="stu-g">الصف</label><select id="stu-g" data-on="stuFilter"><option value="">كل الصفوف</option>${V.grades.map(g=>`<option ${S.stuGrade===g?'selected':''}>${g}</option>`).join('')}</select>
+    <label class="sr" for="stu-s">الترتيب</label><select id="stu-s" data-on="stuFilter"><option value="last" ${S.stuSort==='last'?'selected':''}>الأحدث نشاطاً</option><option value="name" ${S.stuSort==='name'?'selected':''}>الاسم</option><option value="open" ${S.stuSort==='open'?'selected':''}>المهام المفتوحة</option></select>
+  </div>
+  <div class="panel scroll"><table class="t stack"><thead><tr><th>الطالب</th><th>الرقم المدرسي</th><th>الصف / الفصل</th><th>الإحالات</th><th>المخالفات الموثقة</th><th>مهام مفتوحة</th><th>حالة الملف</th><th>آخر قيد</th></tr></thead><tbody id="stu-rows"></tbody></table></div>`;
+function renderStudentRows(){
+  const tb=$('#stu-rows');if(!tb)return;
+  const q=norm(S.stuQ);
+  let rows=Store.all('students').filter(s=>(!S.stuGrade||s.grade===S.stuGrade)&&(!q||norm(s.name).includes(q)||s.id.includes(q))).map(s=>{const R=Q.recs(s.id);return{s,R,last:Q.lastAt(s.id),open:R.tasks.filter(t=>t.status==='مفتوحة').length}});
+  rows.sort(S.stuSort==='name'?(a,b)=>a.s.name.localeCompare(b.s.name,'ar'):S.stuSort==='open'?(a,b)=>b.open-a.open:(a,b)=>ts(b.last)-ts(a.last));
+  tb.innerHTML=rows.length?rows.map(({s,R,last,open})=>`<tr data-act="openStudent" data-id="${h(s.id)}" tabindex="0">
+    <td data-l="الطالب"><b>${h(s.name)}</b> ${s.demo?'<span class="demo-tag">تجريبي</span>':''}${s.active===false?' <span class="muted">(غير نشط)</span>':''}</td>
+    <td data-l="الرقم المدرسي" class="n">${h(s.id)}</td><td data-l="الصف / الفصل">${h(s.grade)} / ${h(s.cls)}</td>
+    <td data-l="الإحالات" class="n">${R.referrals.length}</td><td data-l="المخالفات الموثقة" class="n">${R.violations.filter(Q.documented).length}</td>
+    <td data-l="مهام مفتوحة" class="n">${open}</td><td data-l="حالة الملف">${st(Q.caseStatusOf(s.id))}</td><td data-l="آخر قيد" class="n">${h(last?fmtDs(last):'—')}</td></tr>`).join('')
+    :`<tr><td colspan="8"><p class="empty">لا توجد نتائج مطابقة.</p></td></tr>`;
+}
+
+/* ---------- Student dossier ---------- */
+VIEW.student=()=>{
+  const s=Q.student(S.sid);if(!s)return`<p class="empty">لم يُعثر على الطالب.</p>`;
+  const R=Q.recs(s.id);const t=today();
+  const openT=R.tasks.filter(x=>x.status==='مفتوحة').sort((a,b)=>a.due.localeCompare(b.due));
+  const docV=R.violations.filter(Q.documented);
+  const pend=R.violations.filter(v=>v.verification==='بانتظار التحقق').length;
+  const rr=Q.recentRefs(s.id);const tch=new Set(rr.map(r=>r.teacher)).size;
+  const cases=R.cases.slice().sort((a,b)=>(a.status==='مغلقة')-(b.status==='مغلقة')||ts(b.updatedAt)-ts(a.updatedAt));
+  const ev=Q.events(s.id);
+  const uniq=k=>[...new Set(ev.map(e=>e[k]).filter(Boolean))];
+  const sel=(id,l,list,val,lab=x=>x)=>`<div><label for="${id}">${l}</label><select id="${id}" data-on="tlFilter"><option value="">الكل</option>${list.map(x=>`<option value="${h(x)}" ${val===x?'selected':''}>${h(lab(x))}</option>`).join('')}</select></div>`;
+  return `
+  <button class="back" data-act="nav" data-view="students">${ico('back')}سجل الطلاب</button>
+  <div class="dos-hd">
+    <div><h1>${h(s.name)}</h1>
+      <div class="dos-id"><span>الرقم المدرسي <b class="num">${h(s.id)}</b></span><span>الصف <b>${h(s.grade)}</b></span><span>الفصل <b>${h(s.cls)}</b></span><span>${s.active===false?'غير نشط':'نشط'}</span>${s.demo?'<span class="demo-tag">سجل تجريبي وهمي</span>':''}</div></div>
+    <div class="btns"><button class="btn" data-act="edit" data-coll="students" data-id="${h(s.id)}">${ico('edit')}البيانات</button><button class="btn" data-act="report" data-id="${h(s.id)}">${ico('print')}تقرير</button><button class="btn ctx-open-btn" data-act="ctxOpen">${ico('activity')}التفاصيل</button></div>
+  </div>
+  <div class="dos-stats">
+    <div><b>${R.referrals.length}</b><span>إحالات المعلمين</span></div>
+    <div><b>${docV.length}</b><span>مخالفات موثقة${pend?` (${pend} بانتظار التحقق)`:''}</span></div>
+    <div><b>${R.actions.length}</b><span>إجراءات إدارية</span></div>
+    <div><b>${openT.length}</b><span>مهام متابعة مفتوحة</span></div>
+    <div><b class="txt">${st(Q.caseStatusOf(s.id))}</b><span>حالة الملف الحالية</span></div>
+  </div>
+  ${rr.length>=2?`<div class="notice">${ico('info')}<span>هذا الطالب لديه ${plural(rr.length,'إحالة واحدة','إحالتان','إحالات','إحالة')} خلال آخر 7 أيام من ${plural(tch,'معلم واحد','معلمَين','معلمين','معلماً')}.</span></div>`:''}
+  <div class="addbar" role="group" aria-label="إضافة قيد">
+    <button class="btn sm" data-act="quick" data-sid="${h(s.id)}" data-kind="referral">${ico('plus')}إحالة</button>
+    <button class="btn sm" data-act="quick" data-sid="${h(s.id)}" data-kind="violation">${ico('plus')}مخالفة</button>
+    <button class="btn sm" data-act="add" data-coll="actions" data-sid="${h(s.id)}">${ico('plus')}إجراء</button>
+    <button class="btn sm" data-act="add" data-coll="communications" data-sid="${h(s.id)}">${ico('plus')}تواصل مع ولي الأمر</button>
+    <button class="btn sm" data-act="add" data-coll="undertakings" data-sid="${h(s.id)}">${ico('plus')}تعهد</button>
+    <button class="btn sm" data-act="add" data-coll="tasks" data-sid="${h(s.id)}">${ico('plus')}مهمة متابعة</button>
+    <button class="btn sm" data-act="add" data-coll="cases" data-sid="${h(s.id)}">${ico('plus')}ملف متابعة</button>
+  </div>
+  <div class="dos">
+    <section>
+      <div class="filters" role="group" aria-label="تصفية السجل">
+        <div><label for="tl-from">من تاريخ</label><input id="tl-from" type="date" value="${h(S.tl.from)}" data-on="tlFilter"></div>
+        <div><label for="tl-to">إلى تاريخ</label><input id="tl-to" type="date" value="${h(S.tl.to)}" data-on="tlFilter"></div>
+        ${sel('tl-type','نوع القيد',Object.keys(TYPES),S.tl.type,k=>TYPES[k].l)}
+        ${sel('tl-teacher','المعلم',uniq('teacher'),S.tl.teacher)}
+        ${sel('tl-subject','المادة',uniq('subject'),S.tl.subject)}
+        ${sel('tl-cat','فئة المخالفة',uniq('cat'),S.tl.cat)}
+        ${sel('tl-status','الحالة',uniq('status'),S.tl.status)}
+      </div>
+      <div class="tl-bar"><h2>السجل الزمني <span class="muted num" id="tl-count" style="font:400 13px var(--ft)"></span></h2>
+        <div class="btns"><button class="btn sm" data-act="tlOrder">${S.tl.asc?'الأقدم أولاً':'الأحدث أولاً'}</button><button class="btn sm ghost" data-act="tlReset">مسح التصفية</button></div></div>
+      <div id="tl"></div>
+    </section>
+    <div class="side-stack">
+      <section class="panel"><header><h2>ملفات المتابعة</h2><span class="cnt">${cases.length}</span></header>
+        ${cases.length?cases.map(c=>caseCard(c)).join(''):`<p class="empty">لا يوجد ملف متابعة. افتح ملفاً عند الحاجة لمتابعة مستمرة.</p>`}</section>
+      <section class="panel"><header><h2>مهام المتابعة المفتوحة</h2><span class="cnt">${openT.length}</span></header>
+        ${openT.length?`<ul class="mini">${openT.map(x=>`<li><span class="l" data-act="sel" data-key="tasks:${h(x.id)}"><b>${h(x.title)}</b><small class="${x.due<t?'late':''}">${h(fmtD(x.due))} — ${h(rel(x.due))}</small></span><button class="btn sm" data-act="completeTask" data-id="${h(x.id)}">إنجاز</button></li>`).join('')}</ul>`:`<p class="empty">لا توجد مهام مفتوحة.</p>`}</section>
+      <section class="panel"><header><h2>المخالفات</h2><span class="cnt">${R.violations.length}</span></header>
+        ${R.violations.length?`<ul class="mini">${R.violations.sort((a,b)=>ts(b.date)-ts(a.date)).map(v=>`<li><span class="l" data-act="sel" data-key="violations:${h(v.id)}"><b>${h(v.category)}</b><small>${h(fmtD(v.date))} — ${h(v.recordStatus==='مغلق'?'السجل مغلق':'السجل مفتوح')}</small></span>${st(v.verification)}</li>`).join('')}</ul>`:`<p class="empty">لا توجد مخالفات موثقة.</p>`}</section>
+      <section class="panel"><header><h2>التعهدات</h2><span class="cnt">${R.undertakings.length}</span></header>
+        ${R.undertakings.length?`<ul class="mini">${R.undertakings.map(u=>`<li><span class="l" data-act="sel" data-key="undertakings:${h(u.id)}"><b>${h(u.type)}</b><small class="${u.status==='ساري'&&u.reviewDate<=t?'late':''}">المراجعة: ${h(fmtD(u.reviewDate))}</small></span>${st(u.status)}</li>`).join('')}</ul>`:`<p class="empty">لا توجد تعهدات.</p>`}</section>
+    </div>
+  </div>`;
+};
+function caseCard(c){
+  const closed=c.status==='مغلقة';const openT=Store.where('tasks',t=>t.caseId===c.id&&t.status==='مفتوحة').length;
+  return `<div class="case-card"><h3><span data-act="sel" data-key="cases:${h(c.id)}" style="cursor:pointer">${h(c.title)}</span>${st(c.status)}</h3>
+  <p class="muted" style="font-size:13px">${h(c.category)} — المسؤول: ${h(c.responsible||'—')}${c.reopened?` — أُعيد فتحه ${c.reopened} مرة`:''}${openT?` — ${openT} مهام مفتوحة`:''}</p>
+  ${closed?`<p class="na">أُغلق في ${h(fmtD(c.closedAt))}: ${h(c.closeReason)}</p>`:c.nextAction?`<p class="na">الإجراء التالي: <b>${h(c.nextAction)}</b>${c.nextDate?` — ${h(fmtD(c.nextDate))}`:''}</p>`:`<p class="na miss">لم يُحدَّد إجراء تالٍ لهذا الملف.</p>`}
+  <div class="btns">${closed?`<button class="btn sm" data-act="reopenCase" data-id="${h(c.id)}">إعادة فتح</button>`:`<button class="btn sm" data-act="nextAction" data-id="${h(c.id)}">الإجراء التالي</button><button class="btn sm" data-act="caseStatus" data-id="${h(c.id)}">تغيير الحالة</button><button class="btn sm warn" data-act="closeCase" data-id="${h(c.id)}">إغلاق الملف</button>`}</div></div>`;
+}
+function renderTimeline(){
+  const box=$('#tl');if(!box)return;const f=S.tl;
+  let ev=Q.events(S.sid).filter(e=>(!f.from||dk(e.at)>=f.from)&&(!f.to||dk(e.at)<=f.to)&&(!f.type||e.type===f.type)&&(!f.teacher||e.teacher===f.teacher)&&(!f.subject||e.subject===f.subject)&&(!f.cat||e.cat===f.cat)&&(!f.status||e.status===f.status));
+  if(f.asc)ev=ev.reverse();
+  $('#tl-count').textContent=`(${ev.length})`;
+  if(!ev.length){box.innerHTML=`<p class="empty">لا توجد قيود مطابقة للتصفية المحددة.</p>`;return}
+  const groups=[];ev.forEach(e=>{const k=dk(e.at);let g=groups[groups.length-1];if(!g||g.k!==k){g={k,items:[]};groups.push(g)}g.items.push(e)});
+  box.innerHTML=groups.map(g=>`<div class="day"><h3>${h(fW.format(parse(g.k)))} ${h(fmtD(g.k))} <span>${h(fmtH(g.k))}</span></h3><ul class="ev-list">${g.items.map(e=>`
+    <li class="ev ${e.type}" data-act="sel" data-key="${h(e.key)}" tabindex="0" aria-selected="${S.sel===e.key}">
+      <time>${h(fmtT(e.at)||'—')}</time><span class="dot" aria-hidden="true"></span>
+      <div><div class="ev-top"><span class="tag t-${e.type}">${h(TYPES[e.type].l)}</span><b>${h(e.title)}</b>${st(e.status)}</div>
+      ${e.desc?`<p>${h(e.desc)}</p>`:''}
+      <dl><dt>المصدر</dt><dd>${h(e.source)}</dd><dt>الإجراء</dt><dd>${h(e.action)}</dd></dl></div></li>`).join('')}</ul></div>`).join('');
+}
+
+/* ---------- Follow-up workspace ---------- */
+VIEW.followup=()=>{
+  const t=today(),wk=dKey(addDays(7));const nm=id=>(Q.student(id)||{}).name||id;
+  const open=Q.openTasks();
+  const late=open.filter(x=>x.due<t).sort((a,b)=>a.due.localeCompare(b.due));
+  const tod=open.filter(x=>x.due===t);
+  const up=open.filter(x=>x.due>t).sort((a,b)=>a.due.localeCompare(b.due));
+  const task=x=>`<div class="card"><span class="who2" data-act="openStudent" data-id="${h(x.studentId)}" data-sel="tasks:${h(x.id)}">${h(nm(x.studentId))}</span><b>${h(x.title)}</b>
+    <div class="meta"><span class="${x.due<t?'late':''}">${h(fmtD(x.due))} — ${h(rel(x.due))}</span>${x.caseId?`<span>${h(Q.label(x.caseId))}</span>`:''}</div>
+    <div class="btns"><button class="btn sm pri" data-act="completeTask" data-id="${h(x.id)}">${ico('check')}إنجاز</button><button class="btn sm" data-act="postponeTask" data-id="${h(x.id)}">تأجيل</button><button class="btn sm ghost" data-act="cancelTask" data-id="${h(x.id)}">إلغاء</button></div></div>`;
+  const col=(cls,title,list,emptyTxt)=>`<section class="col ${cls}"><header><h2>${title}</h2><span class="cnt num">${list.length}</span></header>${list.length?list.map(task).join(''):`<p class="empty">${emptyTxt}</p>`}</section>`;
+  const comm=Store.where('communications',m=>m.followUpRequired&&!m.followUpDone).sort((a,b)=>(a.nextDate||'').localeCompare(b.nextDate||''));
+  const act=Q.activeCases();
+  const noNext=act.filter(c=>!c.nextAction);
+  const verif=Store.where('violations',v=>v.verification==='بانتظار التحقق');
+  const review=act.filter(c=>c.status==='تحت المراجعة'||c.status==='بانتظار التحقق'||(c.nextDate&&c.nextDate<t)||c.reopened>0);
+  const und=Store.where('undertakings',u=>u.status==='ساري'&&u.reviewDate&&u.reviewDate<=wk).sort((a,b)=>a.reviewDate.localeCompare(b.reviewDate));
+  const P=(title,list,fn,emptyTxt)=>`<section class="panel"><header><h2>${title}</h2><span class="cnt">${list.length}</span></header>${list.length?list.map(fn).join(''):`<p class="empty">${emptyTxt}</p>`}</section>`;
+  const caseRow=(c,btn)=>`<div class="card"><span class="who2" data-act="openStudent" data-id="${h(c.studentId)}">${h(nm(c.studentId))}</span><b>${h(c.title)}</b><div class="meta">${st(c.status)}${c.nextAction?`<span>التالي: ${h(c.nextAction)}</span>`:''}${c.nextDate?`<span class="${c.nextDate<t?'late':''}">${h(fmtD(c.nextDate))}</span>`:''}${c.reopened?'<span>أُعيد فتحه</span>':''}</div><div class="btns">${btn}</div></div>`;
+  return `
+  <div class="vh"><div><h1>مساحة المتابعة</h1><p class="sub">إنجاز المهمة لا يُغلق ملف المتابعة، وإغلاق سجل المخالفة لا يُغلق الملف. كل إغلاق إجراء مستقل.</p></div><button class="btn ctx-open-btn" data-act="ctxOpen">${ico('activity')}سجل النشاط</button></div>
+  <div class="board">
+    ${col('late','متأخرة',late,'لا توجد مهام متأخرة.')}
+    ${col('today','مستحقة اليوم',tod,'لا توجد مهام مستحقة اليوم.')}
+    ${col('','القادمة',up,'لا توجد مهام قادمة.')}
+  </div>
+  <div class="fu2">
+    ${P('تواصل مع أولياء الأمور بانتظار المتابعة',comm,m=>`<div class="card"><span class="who2" data-act="openStudent" data-id="${h(m.studentId)}">${h(nm(m.studentId))}</span><b>${h(m.summary)}</b><div class="meta"><span>${h(m.method)} — ${h(m.contact)}</span>${m.nextDate?`<span class="${m.nextDate<t?'late':''}">موعد المتابعة: ${h(fmtD(m.nextDate))}</span>`:'<span>دون موعد محدد</span>'}</div><div class="btns"><button class="btn sm" data-act="commDone" data-id="${h(m.id)}">تسجيل المتابعة</button></div></div>`,'لا يوجد تواصل بانتظار المتابعة.')}
+    ${P('ملفات مفتوحة دون إجراء تالٍ',noNext,c=>caseRow(c,`<button class="btn sm pri" data-act="nextAction" data-id="${h(c.id)}">تحديد الإجراء التالي</button>`),'كل الملفات المفتوحة لها إجراء تالٍ.')}
+    ${P('مخالفات بانتظار التحقق',verif,v=>`<div class="card"><span class="who2" data-act="openStudent" data-id="${h(v.studentId)}" data-sel="violations:${h(v.id)}">${h(nm(v.studentId))}</span><b>${h(v.category)}</b><div class="meta"><span>${h(fmtD(v.date))}</span><span>${h(v.evidence)}</span></div><div class="btns"><button class="btn sm pri" data-act="verify" data-id="${h(v.id)}">التحقق</button></div></div>`,'لا توجد مخالفات بانتظار التحقق.')}
+    ${P('ملفات تحتاج مراجعة',review,c=>caseRow(c,`<button class="btn sm" data-act="caseStatus" data-id="${h(c.id)}">تغيير الحالة</button><button class="btn sm" data-act="nextAction" data-id="${h(c.id)}">الإجراء التالي</button>`),'لا توجد ملفات تحتاج مراجعة.')}
+    ${P('تعهدات تستحق المراجعة خلال 7 أيام',und,u=>`<div class="card"><span class="who2" data-act="openStudent" data-id="${h(u.studentId)}">${h(nm(u.studentId))}</span><b>${h(u.type)}: ${h(u.summary)}</b><div class="meta"><span class="${u.reviewDate<=t?'late':''}">المراجعة: ${h(fmtD(u.reviewDate))} — ${h(rel(u.reviewDate))}</span></div><div class="btns"><button class="btn sm" data-act="reviewUnd" data-id="${h(u.id)}">مراجعة التعهد</button></div></div>`,'لا توجد تعهدات مستحقة.')}
+  </div>`;
+};
+
+/* ---------- Reports ---------- */
+const RP_SECTIONS={
+  parent:[['info','بيانات الطالب'],['violations','المخالفات الموثقة (المؤكدة)'],['referrals','إحالات المعلمين'],['actions','الإجراءات الإدارية'],['comms','التواصل مع ولي الأمر'],['undertakings','التعهدات'],['outcomes','نتائج المتابعة'],['status','الوضع الحالي'],['next','الخطوات القادمة']],
+  admin:[['info','بيانات الطالب'],['timeline','السجل الزمني الكامل'],['referrals','الإحالات مع الملاحظات'],['violations','المخالفات وحالة التحقق'],['actions','الإجراءات الإدارية'],['comms','التواصل مع ولي الأمر'],['tasks','مهام المتابعة'],['undertakings','التعهدات'],['cases','تطور ملفات المتابعة'],['internal','الملاحظات الداخلية'],['audit','سجل التدقيق']],
+};
+function rpInit(){
+  if(S.rp)return;const sid=S.rpSid||S.sid||(Store.all('students')[0]||{}).id||'';
+  S.rp={type:'parent',sid,from:dKey(addDays(-90)),to:today(),sec:{},ex:new Set()};
+  ['parent','admin'].forEach(t=>RP_SECTIONS[t].forEach(([k])=>S.rp.sec[t+':'+k]=true));
+}
+VIEW.reports=()=>{
+  rpInit();const r=S.rp;const stus=Store.all('students').slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  return `
+  <div class="vh"><div><h1>التقارير</h1><p class="sub">تقرير ولي الأمر محايد ولا يتضمن الملاحظات الداخلية. التقرير الإداري سري للاستخدام الداخلي.</p></div>
+  <button class="btn pri" data-act="print" ${r.sid?'':'disabled'}>${ico('print')}طباعة / حفظ PDF</button></div>
+  <div class="rp">
+    <div class="rp-ctl panel"><div class="body" style="display:grid;gap:14px">
+      <div class="seg" role="group" aria-label="نوع التقرير"><button data-act="rpType" data-t="parent" aria-pressed="${r.type==='parent'}">تقرير ولي الأمر</button><button data-act="rpType" data-t="admin" aria-pressed="${r.type==='admin'}">تقرير إداري</button></div>
+      <div class="fld"><label for="rp-sid">الطالب</label><select id="rp-sid" data-on="rpCtl">${stus.length?'':'<option value="">لا يوجد طلاب</option>'}${stus.map(s=>`<option value="${h(s.id)}" ${s.id===r.sid?'selected':''}>${h(s.name)} — ${h(s.id)}</option>`).join('')}</select></div>
+      <div class="grid2"><div class="fld"><label for="rp-from">من</label><input id="rp-from" type="date" value="${h(r.from)}" data-on="rpCtl"></div><div class="fld"><label for="rp-to">إلى</label><input id="rp-to" type="date" value="${h(r.to)}" data-on="rpCtl"></div></div>
+      <div class="fld"><span class="lbl">الأقسام المضمّنة</span><div>${RP_SECTIONS[r.type].map(([k,l])=>`<label class="chk"><input type="checkbox" data-on="rpSec" value="${r.type}:${k}" ${r.sec[r.type+':'+k]?'checked':''}>${h(l)}</label>`).join('')}</div></div>
+      <div class="fld"><span class="lbl">القيود المضمّنة</span><span class="hint">أزل علامة أي قيد لاستبعاده من التقرير.</span><div class="rp-items" id="rp-items"></div></div>
+    </div></div>
+    <div class="rp-prev" id="rp-preview" aria-label="معاينة التقرير"></div>
+  </div>`;
+};
+function rpData(){
+  const r=S.rp;const s=Q.student(r.sid);if(!s)return null;const R=Q.recs(s.id);
+  const inR=x=>{const k=dk(x);return(!r.from||k>=r.from)&&(!r.to||k<=r.to)};
+  const inc=x=>!r.ex.has(x.id);
+  const parent=r.type==='parent';
+  const d={s,parent,
+    violations:R.violations.filter(v=>inR(v.date)&&(!parent||v.verification==='مؤكدة')),
+    referrals:R.referrals.filter(x=>inR(x.date)),
+    actions:R.actions.filter(x=>inR(x.date)),
+    comms:R.communications.filter(x=>inR(x.date)),
+    undertakings:R.undertakings.filter(x=>inR(x.date)),
+    outcomes:R.tasks.filter(x=>x.status==='مكتملة'&&inR(x.completedAt||x.due)),
+    tasks:R.tasks.filter(x=>inR(x.due)||x.status==='مفتوحة'),
+    cases:R.cases,
+  };
+  d.unverifiedHidden=parent?R.violations.filter(v=>inR(v.date)&&v.verification!=='مؤكدة').length:0;
+  d.sel={};['violations','referrals','actions','comms','undertakings','outcomes','tasks'].forEach(k=>d.sel[k]=d[k].filter(inc).sort((a,b)=>ts(a.date||a.completedAt||a.due)-ts(b.date||b.completedAt||b.due)));
+  return d;
+}
+function renderReport(previewOnly){
+  const box=$('#rp-preview'),items=$('#rp-items');if(!box)return;
+  const d=rpData();if(!d){box.innerHTML=`<p class="empty">لا يوجد طلاب لإعداد تقرير.</p>`;items.innerHTML='';return}
+  const r=S.rp;const on=k=>r.sec[r.type+':'+k];
+  const grp=[['violations','المخالفات',v=>`${fmtDs(v.date)} — ${v.category}`],['referrals','الإحالات',x=>`${fmtDs(x.date)} — ${x.teacher}: ${x.category}`],['actions','الإجراءات',x=>`${fmtDs(x.date)} — ${x.type}`],['comms','التواصل',x=>`${fmtDs(x.date)} — ${x.method}`],['undertakings','التعهدات',x=>`${fmtDs(x.date)} — ${x.type}`],[d.parent?'outcomes':'tasks',d.parent?'نتائج المتابعة':'المهام',x=>`${fmtDs(x.completedAt||x.due)} — ${x.title}`]];
+  if(!previewOnly){items.innerHTML=grp.map(([k,l,f])=>d[k].length?`<h4>${l}</h4>${d[k].map(x=>`<label class="chk"><input type="checkbox" data-on="rpItem" value="${h(x.id)}" ${r.ex.has(x.id)?'':'checked'}>${h(f(x))}</label>`).join('')}`:'').join('')||`<p class="empty">لا توجد قيود ضمن الفترة.</p>`;
+  if(d.unverifiedHidden)items.insertAdjacentHTML('beforeend',`<p class="hint" style="font-size:12.5px;color:var(--ink3);margin:8px 0">استُبعدت ${d.unverifiedHidden} مخالفة غير مؤكدة تلقائياً من تقرير ولي الأمر.</p>`);}
+  box.innerHTML=d.parent?docParent(d,on):docAdmin(d,on);
+}
+function docHead(title,sub,conf){
+  const now=new Date();const school=Prefs.get('school','المدرسة المتوسطة');const edu=Prefs.get('edu','الإدارة العامة للتعليم');const logo=Prefs.get('logo','');
+  return `<header class="doc-hd"><div class="doc-org">المملكة العربية السعودية<br>وزارة التعليم<br>${h(edu)}<br>${h(school)}</div>
+  <div class="doc-mark">${logo?`<img src="${h(logo)}" alt="الشعار">`:`<svg aria-hidden="true"><use href="#rasd-mark"/></svg><span>رَصْد</span>`}</div>
+  <div class="doc-meta">التاريخ: ${fG.format(now)}<br>الموافق: ${fH.format(now)}<br>الرقم: <bdi dir="ltr" class="nowrap">${h('RPT-'+dKey(now).replace(/-/g,'')+'-'+(S.rp.sid||''))}</bdi></div></header>
+  ${conf?`<p class="doc-conf" style="margin-top:14px">سري — للاستخدام الإداري الداخلي</p>`:''}<h1 class="doc-title">${title}</h1><p class="doc-sub">${sub}</p>`;
+}
+const tbl=(heads,rows,empty='لا توجد قيود ضمن الفترة المحددة.')=>rows.length?`<table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${h(c||'—')}</td>`).join('')}</tr>`).join('')}</tbody></table>`:`<p class="none">${empty}</p>`;
+function infoTbl(s){return `<table class="info"><tr><th>اسم الطالب</th><td>${h(s.name)}</td><th>الرقم المدرسي</th><td>${h(s.id)}</td></tr><tr><th>الصف</th><td>${h(s.grade)}</td><th>الفصل</th><td>${h(s.cls)}</td></tr></table>`}
+function docParent(d,on){
+  const s=d.s,r=S.rp,x=d.sel;const act=d.cases.filter(c=>c.status!=='مغلقة');
+  const nextSteps=[...act.filter(c=>c.nextAction).map(c=>[c.nextAction,c.nextDate?fmtD(c.nextDate):'']),...d.undertakings.filter(u=>u.status==='ساري'&&!r.ex.has(u.id)).map(u=>[`مراجعة ${u.type}`,fmtD(u.reviewDate)])];
+  let o=`<article class="doc">${docHead('تقرير متابعة الطالب',`موجّه إلى ولي أمر الطالب — للفترة من ${fmtD(r.from)} إلى ${fmtD(r.to)}`)}${s.demo?'<div class="doc-stamp">نموذج تجريبي — بيانات وهمية</div>':''}`;
+  if(on('info'))o+=`<h3>بيانات الطالب</h3>${infoTbl(s)}`;
+  if(on('violations'))o+=`<h3>المخالفات الموثقة</h3>${tbl(['التاريخ','نوع المخالفة','الوصف','التصنيف'],x.violations.map(v=>[fmtD(v.date),v.category,v.description,v.classification]),'لا توجد مخالفات موثقة ضمن الفترة.')}`;
+  if(on('referrals'))o+=`<h3>ملاحظات المعلمين (الإحالات)</h3>${tbl(['التاريخ','المادة','نوع الملاحظة','الوصف'],x.referrals.map(v=>[fmtD(v.date),v.subject,v.category,v.description]))}`;
+  if(on('actions'))o+=`<h3>الإجراءات المتخذة</h3>${tbl(['التاريخ','الإجراء','الوصف','النتيجة'],x.actions.map(v=>[fmtD(v.date),v.type,v.description,v.outcome]))}`;
+  if(on('comms'))o+=`<h3>التواصل مع ولي الأمر</h3>${tbl(['التاريخ','الوسيلة','الملخص','رد ولي الأمر'],x.comms.map(v=>[fmtD(v.date),v.method,v.summary,v.response]))}`;
+  if(on('undertakings'))o+=`<h3>التعهدات</h3>${tbl(['التاريخ','النوع','المضمون','موعد المراجعة','الحالة'],x.undertakings.map(v=>[fmtD(v.date),v.type,v.summary,fmtD(v.reviewDate),v.status]))}`;
+  if(on('outcomes'))o+=`<h3>نتائج المتابعة</h3>${tbl(['التاريخ','المتابعة','النتيجة'],x.outcomes.map(v=>[fmtD(v.completedAt),v.title,v.outcome]))}`;
+  if(on('status'))o+=`<h3>الوضع الحالي</h3>${act.length?tbl(['الموضوع','الحالة'],act.map(c=>[c.title,c.status])):'<p>لا يوجد ملف متابعة مفتوح حالياً.</p>'}`;
+  if(on('next'))o+=`<h3>الخطوات القادمة</h3>${nextSteps.length?tbl(['الخطوة','الموعد'],nextSteps):'<p class="none">لا توجد خطوات مجدولة.</p>'}`;
+  o+=`<p class="note">أُعدّ هذا التقرير لإطلاع ولي الأمر على ما وُثّق رسمياً خلال الفترة المحددة، بهدف التعاون بين المدرسة والأسرة في دعم الطالب. يقتصر على الوقائع المسجلة ولا يتضمن أي تقييم شخصي.</p>
+  <div class="doc-sign"><div><b>وكيل شؤون الطلاب</b>نواف منصور الصبحي<br>التوقيع: ....................</div><div><b>اطّلاع ولي الأمر</b>الاسم: ....................<br>التوقيع: ....................&nbsp; التاريخ: ..........</div></div>
+  <div class="doc-foot"><span>أُعدّ بواسطة نظام رَصْد</span><span>${fmtDT(dtKey(new Date()))}</span></div></article>`;
+  return o;
+}
+function docAdmin(d,on){
+  const s=d.s,r=S.rp,x=d.sel;const ex=new Set(r.ex);
+  const ev=Q.events(s.id).filter(e=>{const k=dk(e.at);const id=e.key.split(':')[1];return(!r.from||k>=r.from)&&(!r.to||k<=r.to)&&!ex.has(id)}).reverse();
+  let o=`<article class="doc">${docHead('تقرير إداري مفصّل عن الطالب',`للفترة من ${fmtD(r.from)} إلى ${fmtD(r.to)}`,true)}${s.demo?'<div class="doc-stamp">نموذج تجريبي — بيانات وهمية</div>':''}`;
+  if(on('info'))o+=`<h3>بيانات الطالب</h3>${infoTbl(s)}<table style="margin-top:6px"><tr><th>إجمالي الإحالات</th><td>${x.referrals.length}</td><th>المخالفات (كل الحالات)</th><td>${x.violations.length}</td><th>الإجراءات</th><td>${x.actions.length}</td></tr></table>`;
+  if(on('timeline'))o+=`<h3>السجل الزمني الكامل</h3>${tbl(['التاريخ والوقت','النوع','الوصف','المصدر','الإجراء','الحالة'],ev.map(e=>[fmtDT(e.at),TYPES[e.type].l,`${e.title}${e.desc?' — '+e.desc:''}`,e.source,e.action,e.status]))}`;
+  if(on('referrals'))o+=`<h3>إحالات المعلمين</h3>${tbl(['التاريخ','المعلم','المادة','النوع','الوصف','الإجراء الأولي','الحالة'].concat(on('internal')?['ملاحظات داخلية']:[]),x.referrals.map(v=>[fmtDT(v.date),v.teacher,v.subject,v.category,v.description,v.initialAction,v.status].concat(on('internal')?[v.notes]:[])))}`;
+  if(on('violations'))o+=`<h3>المخالفات وحالة التحقق</h3>${tbl(['التاريخ','الفئة','الوصف','الدليل/المصدر','التحقق','التصنيف','إحالة مرتبطة','حالة السجل'].concat(on('internal')?['ملاحظات إدارية']:[]),x.violations.map(v=>[fmtDT(v.date),v.category,v.description,v.evidence,v.verification,v.classification,Q.label(v.relatedReferral),v.recordStatus].concat(on('internal')?[v.adminNotes]:[])))}`;
+  if(on('actions'))o+=`<h3>الإجراءات الإدارية</h3>${tbl(['التاريخ','النوع','الوصف','المسؤول','إبلاغ ولي الأمر','النتيجة','المستندات'],x.actions.map(v=>[fmtDT(v.date),v.type,v.description,v.responsible,v.parentNotified,v.outcome,v.documentation]))}`;
+  if(on('comms'))o+=`<h3>التواصل مع ولي الأمر</h3>${tbl(['التاريخ','الوسيلة','جهة التواصل','الملخص','الرد','متابعة'],x.comms.map(v=>[fmtDT(v.date),v.method,v.contact,v.summary,v.response,v.followUpRequired?(v.followUpDone?'تمت':'مطلوبة '+fmtD(v.nextDate)):'لا']))}`;
+  if(on('tasks'))o+=`<h3>مهام المتابعة</h3>${tbl(['الاستحقاق','المهمة','الملف','الحالة','تاريخ الإنجاز','النتيجة'],x.tasks.map(v=>[fmtD(v.due),v.title,Q.label(v.caseId),v.status,v.completedAt?fmtD(v.completedAt):'',v.outcome]))}`;
+  if(on('undertakings'))o+=`<h3>التعهدات</h3>${tbl(['التاريخ','النوع','المضمون','المراجعة','الحالة'],x.undertakings.map(v=>[fmtD(v.date),v.type,v.summary,fmtD(v.reviewDate),v.status]))}`;
+  if(on('cases'))o+=`<h3>تطور ملفات المتابعة</h3>${d.cases.length?d.cases.map(c=>`<p style="margin:8px 0 4px"><b>${h(c.title)}</b> — ${h(c.category)} — الحالة: ${h(c.status)}${c.nextAction?` — الإجراء التالي: ${h(c.nextAction)} (${h(fmtD(c.nextDate))})`:''}${c.closeReason?` — سبب الإغلاق: ${h(c.closeReason)}`:''}</p>${tbl(['التاريخ','من','إلى','ملاحظة'],(c.history||[]).map(x=>[fmtDT(x.at),x.from,x.to,x.note]))}`).join(''):'<p class="none">لا توجد ملفات متابعة.</p>'}`;
+  if(on('audit')){const ids=new Set([s.id,...Object.values(Q.recs(s.id)).flat().map(v=>v.id)]);const lg=Store.all('audit').filter(a=>a.studentId===s.id||ids.has(a.docId)).sort((a,b)=>ts(a.at)-ts(b.at));
+    o+=`<h3>سجل التدقيق</h3>${tbl(['الوقت','العملية','نوع السجل','المعرّف','ملخص'],lg.map(a=>[fmtDT(a.at),a.op,COLL_L[a.coll]||a.coll,a.docId,a.summary]),'لا توجد عمليات مسجلة على هذا الملف بعد البيانات الأولية.')}`}
+  o+=`<div class="doc-sign"><div><b>وكيل شؤون الطلاب</b>نواف منصور الصبحي<br>التوقيع: ....................</div><div><b>اعتماد مدير المدرسة</b>الاسم: ....................<br>التوقيع: ....................</div></div>
+  <div class="doc-foot"><span>سري — أُعدّ بواسطة نظام رَصْد</span><span>${fmtDT(dtKey(new Date()))}</span></div></article>`;
+  return o;
+}
+
+/* ---------- Settings / data & integration ---------- */
+const COLL_L={students:'طالب',referrals:'إحالة',violations:'مخالفة',actions:'إجراء',communications:'تواصل',tasks:'مهمة',undertakings:'تعهد',cases:'ملف متابعة',system:'النظام'};
+VIEW.settings=()=>{
+  const demo=Store.adapter.kind==='demo';const cfg=LS.get('rasd.fbconfig')||'';
+  const counts=COLLS.filter(c=>c!=='audit').map(c=>`<dt>${COLL_L[c]}</dt><dd class="num">${Store.all(c).length}</dd>`).join('');
+  const log=Store.all('audit').slice().sort((a,b)=>ts(b.at)-ts(a.at)).slice(0,40);
+  return `
+  <div class="vh"><div><h1>البيانات والربط</h1><p class="sub">طبقة الوصول للبيانات منفصلة عن الواجهة؛ يمكن ربط Firebase دون إعادة بناء الواجهة.</p></div></div>
+  <div class="set">
+    <section class="panel"><header><h2>وضع البيانات الحالي</h2>${demo?'<span class="tag t-undertaking">تجريبي</span>':'<span class="tag t-action">Firebase — قيد التحقق</span>'}</header><div class="body">
+      ${demo?`<p>يعمل النظام الآن على <b>بيانات وهمية</b> لطلاب غير حقيقيين، محفوظة في هذا المتصفح فقط. هذا الوضع مخصص للتجربة والتدريب، وليس آمناً لبيانات طلاب حقيقية.</p>`:`<p>متصل بالمشروع <b>${h(Store.adapter.config.projectId)}</b> بحساب ${h(Store.adapter.email||'')}. البيانات التجريبية غير محمّلة في هذا الوضع.</p>`}
+      <dl class="kv">${counts}</dl>
+      <div class="btns">${demo?`<button class="btn" data-act="resetDemo">إعادة تعيين البيانات التجريبية</button>`:`<button class="btn" data-act="fbSignOut">تسجيل الخروج والعودة للوضع التجريبي</button>`}<button class="btn" data-act="exportData">تصدير نسخة JSON</button></div>
+    </div></section>
+    <section class="panel"><header><h2>هوية التقارير</h2></header><div class="body">
+      <div class="fld"><label for="set-edu">إدارة التعليم</label><input id="set-edu" value="${h(Prefs.get('edu','الإدارة العامة للتعليم'))}" data-on="pref" data-k="edu"></div>
+      <div class="fld"><label for="set-school">اسم المدرسة</label><input id="set-school" value="${h(Prefs.get('school','المدرسة المتوسطة'))}" data-on="pref" data-k="school"></div>
+      <div class="fld"><label for="set-logo">الشعار الرسمي (اختياري)</label><input id="set-logo" type="file" accept="image/png,image/jpeg,image/svg+xml" data-on="logo"><span class="hint">ارفع الملف الرسمي المعتمد فقط. لا يرسم النظام شعار الوزارة ولا يحاكيه؛ وبدون ملف تُستخدم علامة رَصْد.</span>${Prefs.get('logo','')?`<div class="btns"><img src="${h(Prefs.get('logo',''))}" alt="الشعار المرفوع" style="max-height:48px"><button class="btn sm" data-act="clearLogo">إزالة الشعار</button></div>`:''}</div>
+      <label class="chk"><input type="checkbox" data-on="voicePref" ${Prefs.get('voice',false)?'checked':''}>السماح بالإملاء الصوتي (يُطلب التأكيد عند أول استخدام)</label>
+    </div></section>
+    <section class="panel" style="grid-column:1/-1"><header><h2>ربط Firebase (المصادقة وCloud Firestore)</h2><span class="tag t-undertaking">بانتظار الإعدادات</span></header><div class="body">
+      <div class="notice gold">${ico('alert')}<span>هذا الربط مُعدّ برمجياً ولم يُختبر على مشروع فعلي. لا تستخدمه لبيانات حقيقية قبل: تزويد إعدادات المشروع، وتفعيل تسجيل الدخول بالبريد وكلمة المرور، واعتماد قواعد أمان تقصر الوصول على حسابك، والاستضافة على نطاق مصرّح به. لا يتضمن النظام قواعد أمان، ولا تُحفظ كلمة المرور.</span></div>
+      <p style="font-size:14px">مسار البيانات المقترح: <code dir="ltr">rasd_users/{uid}/{collection}/{docId}</code> بمعرّفات ثابتة لكل سجل.</p>
+      <div class="grid2">
+        <div class="fld wide"><label for="fb-cfg">إعدادات المشروع (firebaseConfig بصيغة JSON)</label><textarea id="fb-cfg" class="code" spellcheck="false" placeholder='{"apiKey":"…","authDomain":"…","projectId":"…","appId":"…"}'>${h(cfg)}</textarea><small class="err" id="err-fb-cfg"></small></div>
+        <div class="fld"><label for="fb-email">البريد الإلكتروني للحساب</label><input id="fb-email" type="email" autocomplete="username" dir="ltr"></div>
+        <div class="fld"><label for="fb-pass">كلمة المرور</label><input id="fb-pass" type="password" autocomplete="current-password" dir="ltr"></div>
+      </div>
+      <div class="btns"><button class="btn" data-act="fbSave">التحقق من الإعدادات وحفظها محلياً</button><button class="btn pri" data-act="fbConnect">الاتصال وتسجيل الدخول</button></div>
+      <p class="muted" id="fb-status" style="font-size:13.5px" role="status"></p>
+    </div></section>
+    <section class="panel" style="grid-column:1/-1"><header><h2>سجل التدقيق</h2><span class="cnt">آخر ${log.length} عملية</span></header><div class="body">
+      <ul class="audit">${log.map(a=>`<li><b>${h(a.op)}</b> — ${h(COLL_L[a.coll]||a.coll)} ${a.docId?`<span class="num">${h(a.docId)}</span>`:''} ${a.summary?'— '+h(a.summary):''} <span class="muted">· ${h(fmtDT(a.at))}</span></li>`).join('')}</ul>
+    </div></section>
+  </div>`;
+};
+
+/* =====================================================================
+   MODULE 8 — CONTEXT PANEL (detail / activity / audit)
+   ===================================================================== */
+const DETAIL={
+  referrals:[['date','التاريخ والوقت','dt'],['teacher','المعلم المُحيل'],['subject','المادة'],['category','نوع الإحالة'],['source','مكان الملاحظة'],['description','الوصف'],['initialAction','الإجراء الأولي'],['status','الحالة'],['notes','ملاحظات','int']],
+  violations:[['date','التاريخ والوقت','dt'],['category','فئة المخالفة'],['description','الوصف'],['evidence','الدليل أو المصدر'],['verification','حالة التحقق'],['classification','التصنيف الرسمي'],['relatedReferral','إحالة مرتبطة','ref'],['recordStatus','حالة السجل'],['closeNote','ملاحظة الإغلاق'],['adminNotes','ملاحظات إدارية','int']],
+  actions:[['date','تاريخ الإجراء','dt'],['type','نوع الإجراء'],['related','مرتبط بـ','ref'],['description','الوصف'],['responsible','المسؤول'],['parentNotified','إبلاغ ولي الأمر'],['outcome','النتيجة'],['documentation','المستندات الداعمة','int']],
+  communications:[['date','التاريخ','dt'],['method','الوسيلة'],['contact','ولي الأمر / جهة التواصل'],['summary','الملخص'],['response','رد ولي الأمر'],['followUpRequired','متابعة مطلوبة','bool'],['nextDate','موعد المتابعة','d'],['followUpNote','نتيجة المتابعة']],
+  tasks:[['title','المهمة'],['caseId','الملف','ref'],['description','الوصف'],['due','تاريخ الاستحقاق','d'],['status','الحالة'],['completedAt','تاريخ الإنجاز','dt'],['outcome','النتيجة']],
+  undertakings:[['date','التاريخ','d'],['type','نوع التعهد'],['summary','المضمون'],['reviewDate','موعد المراجعة','d'],['status','الحالة'],['caseId','الملف','ref'],['reviewNote','ملاحظة المراجعة']],
+  cases:[['title','عنوان الملف'],['category','التصنيف'],['status','الحالة'],['responsible','المسؤول'],['nextAction','الإجراء التالي'],['nextDate','موعد الإجراء التالي','d'],['referrals','الإحالات المرتبطة','refs'],['violations','المخالفات المرتبطة','refs'],['closedAt','تاريخ الإغلاق','d'],['closeReason','سبب الإغلاق']],
+};
+const TYPE_OF_COLL={referrals:'referral',violations:'violation',actions:'action',communications:'comm',undertakings:'undertaking',tasks:'task',cases:'casechg'};
+function detailHTML(key){
+  const [coll,id]=key.split(':');const r=Store.get(coll,id);if(!r)return`<p class="empty">لم يُعثر على القيد.</p>`;
+  const fmt=(v,k)=>k==='dt'?fmtDT(v):k==='d'?fmtD(v):k==='bool'?(v?'نعم':'لا'):k==='ref'?(v?`<a href="#" data-act="sel" data-key="${h(Q.collOf(v))}:${h(v)}">${h(Q.label(v))}</a>`:'—'):k==='refs'?((v||[]).map(x=>`<a href="#" data-act="sel" data-key="${h(Q.collOf(x))}:${h(x)}">${h(Q.label(x))}</a>`).join('<br>')||'—'):h(v);
+  const rows=DETAIL[coll].filter(([k])=>r[k]!==undefined&&r[k]!==''&&!(Array.isArray(r[k])&&!r[k].length)).map(([k,l,t])=>`<dt>${l}${t==='int'?'<span class="int">داخلي</span>':''}</dt><dd>${fmt(r[k],t)}</dd>`).join('');
+  const B=(act,l,cls='')=>`<button class="btn sm ${cls}" data-act="${act}" data-id="${h(id)}" data-coll="${coll}">${l}</button>`;
+  let btns=B('edit',ico('edit')+'تعديل');
+  if(coll==='referrals'){btns+=B('refStatus','تحديث الحالة');if(!Store.where('violations',v=>v.relatedReferral===id).length)btns+=B('toViolation','توثيق مخالفة مرتبطة','pri');btns+=`<button class="btn sm" data-act="add" data-coll="actions" data-sid="${h(r.studentId)}" data-related="${h(id)}">إضافة إجراء</button>`}
+  if(coll==='violations'){btns+=B('verify','التحقق والتصنيف');btns+=`<button class="btn sm" data-act="add" data-coll="actions" data-sid="${h(r.studentId)}" data-related="${h(id)}">إضافة إجراء</button>`;btns+=r.recordStatus==='مغلق'?B('reopenViol','إعادة فتح السجل'):B('closeViol','إغلاق سجل المخالفة','warn')}
+  if(coll==='communications'&&r.followUpRequired&&!r.followUpDone)btns+=B('commDone','تسجيل المتابعة','pri');
+  if(coll==='undertakings'&&r.status==='ساري')btns+=B('reviewUnd','مراجعة التعهد','pri');
+  if(coll==='tasks'&&r.status==='مفتوحة')btns+=B('completeTask','إنجاز','pri')+B('postponeTask','تأجيل')+B('cancelTask','إلغاء');
+  if(coll==='cases')btns+=r.status==='مغلقة'?B('reopenCase','إعادة فتح الملف'):B('nextAction','الإجراء التالي')+B('caseStatus','تغيير الحالة')+B('closeCase','إغلاق الملف','warn');
+  const s=Q.student(r.studentId)||{};
+  const extra=coll==='cases'?`<h3 style="font-size:14px;margin-top:16px">سجل الحالة</h3><ul class="audit">${(r.history||[]).map(x=>`<li><b>${h(x.to)}</b> — ${h(x.note||'')} <span class="muted">· ${h(fmtDT(x.at))}</span></li>`).join('')}</ul>`:'';
+  const t=TYPE_OF_COLL[coll];
+  return `<div class="det"><span class="tag t-${t}">${coll==='cases'?'ملف متابعة':TYPES[t].l}</span><h2>${h(r.title||r.category||r.type||r.method||'قيد')}</h2>
+  <p class="muted" style="font-size:13px">${h(s.name||'')} — <span class="num">${h(id)}</span></p><dl>${rows}</dl>${extra}
+  <p class="muted" style="font-size:12.5px">أُنشئ ${h(fmtDT(r.createdAt))}${r.updatedAt&&r.updatedAt!==r.createdAt?` — آخر تعديل ${h(fmtDT(r.updatedAt))}`:''}</p>
+  <div class="btns">${btns}</div></div>`;
+}
+function streamHTML(limit=24,sid){
+  const ids=sid?[sid]:Store.all('students').map(s=>s.id);
+  const ev=ids.flatMap(i=>Q.events(i)).sort((a,b)=>ts(b.at)-ts(a.at)).slice(0,limit);
+  if(!ev.length)return`<p class="empty">لا يوجد نشاط مسجل بعد.</p>`;
+  return `<ul class="stream">${ev.map(e=>`<li data-act="openStudent" data-id="${h(e.sid)}" data-sel="${h(e.key)}" tabindex="0"><div class="s-h"><span class="tag t-${e.type}">${h(TYPES[e.type].l)}</span><span class="muted num" style="font-size:12.5px">${h(rel(e.at))}${fmtT(e.at)?' '+h(fmtT(e.at)):''}</span></div>
+    <div class="s-t">${h((Q.student(e.sid)||{}).name||'')}</div><div class="s-d">${h(e.title)}</div></li>`).join('')}</ul>`;
+}
+function renderCtx(){
+  const c=$('#ctx');const close=`<button class="icon-btn ctx-close" data-act="ctxClose" aria-label="إغلاق اللوحة" style="float:left">${ico('x')}</button>`;
+  if(S.sel){c.innerHTML=close+detailHTML(S.sel);return}
+  if(S.view==='student'&&S.sid){
+    const lg=Store.all('audit').filter(a=>a.studentId===S.sid).sort((a,b)=>ts(b.at)-ts(a.at)).slice(0,12);
+    c.innerHTML=`${close}<div class="ctx-sec"><h2>التفاصيل</h2><p class="muted" style="font-size:14px">اختر قيداً من السجل الزمني أو من القوائم الجانبية لعرض تفاصيله الكاملة والإجراءات المتاحة عليه.</p></div>
+    <div class="ctx-sec"><h2>سجل التدقيق لهذا الملف</h2>${lg.length?`<ul class="audit">${lg.map(a=>`<li><b>${h(a.op)}</b> ${h(COLL_L[a.coll]||'')} ${a.summary?'— '+h(a.summary):''}<br><span class="muted">${h(fmtDT(a.at))}</span></li>`).join('')}</ul>`:'<p class="muted" style="font-size:13.5px">لا توجد عمليات مسجلة بعد البيانات الأولية.</p>'}</div>`;
+    return;
+  }
+  c.innerHTML=`${close}<div class="ctx-sec"><h2>سجل النشاط</h2>${streamHTML()}</div>`;
+}
+
+/* =====================================================================
+   MODULE 9 — FORM ENGINE (generic dialogs with validation)
+   ===================================================================== */
+const relOpts=sid=>[['','— بدون —'],...Store.where('referrals',r=>r.studentId===sid).map(r=>[r.id,Q.label(r.id)]),...Store.where('violations',v=>v.studentId===sid).map(v=>[v.id,Q.label(v.id)])];
+const caseOpts=sid=>[['','— بدون —'],...Store.where('cases',c=>c.studentId===sid).map(c=>[c.id,c.title+(c.status==='مغلقة'?' (مغلق)':'')])];
+const FORMS={
+  students:{t:'بيانات الطالب',f:()=>[{k:'name',l:'الاسم الكامل',t:'text',req:1,wide:1},{k:'grade',l:'الصف',t:'select',o:V.grades,req:1},{k:'cls',l:'الفصل',t:'select',o:V.classes,req:1},{k:'active',l:'الطالب نشط (مقيد بالمدرسة)',t:'check'}]},
+  referrals:{t:'إحالة معلم',f:()=>[{k:'date',l:'التاريخ والوقت',t:'datetime',req:1},{k:'category',l:'نوع الإحالة',t:'select',o:V.refCats,req:1},{k:'teacher',l:'المعلم',t:'text',list:'dl-teachers',req:1},{k:'subject',l:'المادة',t:'text',list:'dl-subjects',req:1},{k:'source',l:'مكان الملاحظة',t:'select',o:V.refSources},{k:'status',l:'الحالة',t:'select',o:V.refStatus,req:1},{k:'description',l:'الوصف',t:'textarea',req:1,voice:1,wide:1},{k:'initialAction',l:'الإجراء الأولي',t:'text',wide:1},{k:'notes',l:'ملاحظات',t:'textarea',int:1,wide:1}]},
+  violations:{t:'مخالفة',f:sid=>[{k:'date',l:'التاريخ والوقت',t:'datetime',req:1},{k:'category',l:'فئة المخالفة',t:'select',o:V.violCats,req:1},{k:'description',l:'الوصف',t:'textarea',req:1,voice:1,wide:1},{k:'evidence',l:'الدليل أو المصدر',t:'text',req:1},{k:'verification',l:'حالة التحقق',t:'select',o:V.verif,req:1},{k:'classification',l:'التصنيف الرسمي (عند الانطباق)',t:'select',o:V.classes2,hint:'وفق قواعد السلوك والمواظبة السارية.'},{k:'relatedReferral',l:'إحالة مرتبطة',t:'select',o:[['','— بدون —'],...Store.where('referrals',r=>r.studentId===sid).map(r=>[r.id,Q.label(r.id)])]},{k:'adminNotes',l:'ملاحظات إدارية',t:'textarea',int:1,wide:1}]},
+  actions:{t:'إجراء إداري',f:sid=>[{k:'date',l:'تاريخ الإجراء',t:'datetime',req:1},{k:'type',l:'نوع الإجراء',t:'select',o:V.actTypes,req:1},{k:'related',l:'مرتبط بـ',t:'select',o:relOpts(sid),wide:1},{k:'description',l:'وصف الإجراء',t:'textarea',req:1,voice:1,wide:1},{k:'responsible',l:'المسؤول عن التنفيذ',t:'text',req:1,def:'وكيل شؤون الطلاب'},{k:'parentNotified',l:'إبلاغ ولي الأمر',t:'select',o:V.notify,req:1},{k:'outcome',l:'النتيجة',t:'textarea',wide:1,hint:'اتركها فارغة إن كان الإجراء قيد التنفيذ.'},{k:'documentation',l:'المستندات الداعمة (مرجع)',t:'text',int:1,wide:1}]},
+  communications:{t:'تواصل مع ولي الأمر',f:()=>[{k:'date',l:'التاريخ والوقت',t:'datetime',req:1},{k:'method',l:'وسيلة التواصل',t:'select',o:V.commMethods,req:1},{k:'contact',l:'ولي الأمر / جهة التواصل',t:'text',req:1,def:'والد الطالب'},{k:'summary',l:'ملخص التواصل',t:'textarea',req:1,voice:1,wide:1},{k:'response',l:'رد ولي الأمر',t:'textarea',voice:1,wide:1},{k:'followUpRequired',l:'يتطلب متابعة',t:'check'},{k:'nextDate',l:'موعد المتابعة التالية',t:'date',check:(v,a)=>a.followUpRequired&&!v?'حدّد موعد المتابعة':''}]},
+  tasks:{t:'مهمة متابعة',f:sid=>[{k:'title',l:'عنوان المهمة',t:'text',req:1,wide:1},{k:'caseId',l:'الملف المرتبط',t:'select',o:caseOpts(sid)},{k:'due',l:'تاريخ الاستحقاق',t:'date',req:1},{k:'description',l:'الوصف',t:'textarea',voice:1,wide:1}]},
+  undertakings:{t:'تعهد',f:sid=>[{k:'date',l:'التاريخ',t:'date',req:1},{k:'type',l:'نوع التعهد',t:'select',o:V.undTypes,req:1},{k:'summary',l:'مضمون التعهد',t:'textarea',req:1,voice:1,wide:1},{k:'reviewDate',l:'موعد المراجعة',t:'date',req:1},{k:'status',l:'الحالة',t:'select',o:V.undStatus,req:1},{k:'caseId',l:'الملف المرتبط',t:'select',o:caseOpts(sid)}]},
+  cases:{t:'ملف متابعة',f:sid=>[{k:'title',l:'عنوان الملف',t:'text',req:1,wide:1},{k:'category',l:'التصنيف',t:'select',o:V.caseCats,req:1},{k:'responsible',l:'المسؤول',t:'text',req:1,def:'وكيل شؤون الطلاب'},{k:'referrals',l:'الإحالات المرتبطة',t:'multi',o:Store.where('referrals',r=>r.studentId===sid).map(r=>[r.id,Q.label(r.id)]),wide:1},{k:'violations',l:'المخالفات المرتبطة',t:'multi',o:Store.where('violations',v=>v.studentId===sid).map(v=>[v.id,Q.label(v.id)]),wide:1},{k:'nextAction',l:'الإجراء التالي',t:'text',wide:1,hint:'يُفضّل أن يكون لكل ملف مفتوح إجراء تالٍ وموعد.'},{k:'nextDate',l:'موعد الإجراء التالي',t:'date',check:(v,a)=>a.nextAction&&!v?'حدّد موعداً للإجراء التالي':''}]},
+};
+const DEFAULTS={referrals:{date:()=>dtKey(new Date()),status:'جديدة'},violations:{date:()=>dtKey(new Date()),verification:'بانتظار التحقق'},actions:{date:()=>dtKey(new Date()),parentNotified:'لم يُبلَّغ بعد'},communications:{date:()=>dtKey(new Date()),followUpRequired:false},tasks:{due:()=>dKey(addDays(2))},undertakings:{date:()=>today(),reviewDate:()=>dKey(addDays(14)),status:'ساري'},cases:{referrals:[],violations:[]},students:{active:true}};
+let FM=null;
+function fieldHTML(f,v){
+  const id='f-'+f.k;const req=f.req?'<span class="req" aria-hidden="true">*</span>':'';const int=f.int?'<span class="int">داخلي</span>':'';
+  const hint=f.hint?`<small class="hint">${h(f.hint)}</small>`:'';const err=`<small class="err" id="err-${id}"></small>`;
+  const wide=f.wide||f.t==='textarea'||f.t==='multi'?' wide':'';
+  if(f.t==='check')return`<div class="fld${wide}"><label class="chk"><input type="checkbox" id="${id}" name="${f.k}" ${v?'checked':''}>${h(f.l)}</label>${hint}</div>`;
+  if(f.t==='multi')return`<div class="fld wide"><span class="lbl">${h(f.l)}${req}</span>${f.o.length?`<fieldset>${f.o.map(([val,l])=>`<label class="chk"><input type="checkbox" name="${f.k}" value="${h(val)}" ${(v||[]).includes(val)?'checked':''}>${h(l)}</label>`).join('')}</fieldset>`:'<span class="hint">لا توجد قيود لهذا الطالب.</span>'}${hint}${err}</div>`;
+  let ctl;const a=`id="${id}" name="${f.k}" ${f.req?'aria-required="true"':''} aria-describedby="err-${id}"`;
+  if(f.t==='select')ctl=`<select ${a}>${opts(f.o).map(([val,l])=>`<option value="${h(val)}" ${String(v??'')===val?'selected':''}>${h(l||'— غير محدد —')}</option>`).join('')}</select>`;
+  else if(f.t==='textarea')ctl=`<div class="ta-wrap"><textarea ${a} rows="3">${h(v??'')}</textarea>${f.voice?`<button type="button" class="mic" data-act="voice" data-target="${id}" aria-label="إملاء صوتي: ${h(f.l)}" title="إملاء صوتي">${ico('mic')}</button>`:''}</div>`;
+  else ctl=`<input ${a} type="${f.t==='datetime'?'datetime-local':f.t==='date'?'date':'text'}" value="${h(v??'')}" ${f.list?`list="${f.list}"`:''} autocomplete="off">`;
+  return `<div class="fld${wide}"><label for="${id}">${h(f.l)}${req}${int}</label>${ctl}${hint}${err}</div>`;
+}
+/* openForm: generic dialog. cfg = {title, fields, values, intro, note, submit, onSubmit(values) -> Promise|void} */
+function openForm(cfg){
+  FM=cfg;$('#fm-title').textContent=cfg.title;$('#fm-intro').innerHTML=cfg.intro||'';$('#fm-foot-note').textContent=cfg.note||'';$('#fm-submit').textContent=cfg.submit||'حفظ';
+  $('#fm-fields').innerHTML=cfg.fields.map(f=>fieldHTML(f,cfg.values?.[f.k])).join('');
+  const d=$('#fm');if(!d.open)d.showModal();
+  const first=$('#fm-fields input:not([type=checkbox]),#fm-fields select,#fm-fields textarea');first&&first.focus();
+}
+function readForm(form,fields){const v={};fields.forEach(f=>{if(f.t==='multi')v[f.k]=$$(`input[name="${f.k}"]:checked`,form).map(i=>i.value);else if(f.t==='check')v[f.k]=!!form.elements[f.k]?.checked;else v[f.k]=(form.elements[f.k]?.value||'').trim()});return v}
+function validate(form,fields,v){
+  let ok=true,first=null;
+  fields.forEach(f=>{const id='f-'+f.k;const el=$('#'+id,form);const e=$('#err-'+id,form);let msg='';
+    if(f.req&&(Array.isArray(v[f.k])?!v[f.k].length:!v[f.k]))msg='هذا الحقل مطلوب';
+    if(!msg&&f.check)msg=f.check(v[f.k],v)||'';
+    if(e)e.textContent=msg;if(el&&f.t!=='check')el.setAttribute('aria-invalid',msg?'true':'false');
+    if(msg){ok=false;if(!first)first=el}});
+  if(first)first.focus();return ok;
+}
+$('#fm-form').addEventListener('submit',async e=>{
+  e.preventDefault();if(!FM)return;const form=e.currentTarget;const v=readForm(form,FM.fields);
+  if(!validate(form,FM.fields,v))return;
+  const btn=$('#fm-submit');btn.disabled=true;
+  try{await FM.onSubmit(v);$('#fm').close();render()}catch(err){console.error(err);toast('تعذّر الحفظ: '+safeErr(err),'err')}finally{btn.disabled=false}
+});
+function openRecordForm(coll,sid,rec,preset={}){
+  const def=DEFAULTS[coll]||{};const base={};Object.entries(def).forEach(([k,v])=>base[k]=typeof v==='function'?v():v);
+  const fields=FORMS[coll].f(sid).map(f=>({...f}));fields.forEach(f=>{if(f.def&&base[f.k]===undefined)base[f.k]=f.def});
+  const values=rec?{...rec}:{...base,...preset};
+  openForm({title:(rec?'تعديل ':'')+FORMS[coll].t,fields,values,note:rec?'':'لن يُحفظ القيد إلا بعد الضغط على «حفظ».',onSubmit:async v=>{
+    const doc={...(rec||{}),...v};
+    if(coll==='students'){doc.id=rec.id;await Store.save('students',doc,'تحديث بيانات الطالب');toast('حُفظت بيانات الطالب.');return}
+    doc.studentId=sid;doc.id=rec?.id||uid(PFX[coll]);
+    if(!rec){
+      if(coll==='tasks')Object.assign(doc,{status:'مفتوحة',completedAt:'',outcome:''});
+      if(coll==='communications')doc.followUpDone=false;
+      if(coll==='cases')Object.assign(doc,{status:'مفتوحة',closedAt:'',closeReason:'',reopened:0,history:[{at:dtKey(new Date()),from:'',to:'مفتوحة',note:'فتح الملف'}]});
+      if(coll==='violations')doc.recordStatus='مفتوح';
+    }
+    if(coll==='communications'&&!doc.followUpRequired)doc.nextDate='';
+    await Store.save(coll,doc,(rec?'تعديل ':'')+FORMS[coll].t);
+    await touchStudent(sid);
+    if(!rec)S.sel=`${coll}:${doc.id}`;
+    toast(rec?'حُفظت التعديلات.':`سُجّل القيد: ${FORMS[coll].t}.`);
+  }});
+}
+async function touchStudent(sid){const s=Q.student(sid);if(s)await Store.adapter.put('students',{...s,updatedAt:new Date().toISOString()}).then(()=>{s.updatedAt=new Date().toISOString()})}
+
+/* =====================================================================
+   MODULE 10 — WORKFLOW ACTIONS (status changes kept distinct)
+   ===================================================================== */
+const WF={
+  completeTask(id){const t=Store.get('tasks',id);const c=t.caseId&&Store.get('cases',t.caseId);
+    openForm({title:'إنجاز مهمة: '+t.title,intro:c&&c.status!=='مغلقة'?`<div class="notice" style="margin-bottom:14px">${ico('info')}<span>إنجاز المهمة لا يُغلق الملف «${h(c.title)}». أغلق الملف بإجراء مستقل عند اكتمال المتابعة.</span></div>`:'',submit:'تأكيد الإنجاز',
+      fields:[{k:'completedAt',l:'تاريخ ووقت الإنجاز',t:'datetime',req:1},{k:'outcome',l:'النتيجة',t:'textarea',req:1,voice:1,wide:1}],values:{completedAt:dtKey(new Date())},
+      onSubmit:async v=>{await Store.save('tasks',{...t,status:'مكتملة',...v},'إنجاز مهمة');toast('سُجّل إنجاز المهمة.')}})},
+  postponeTask(id){const t=Store.get('tasks',id);openForm({title:'تأجيل مهمة: '+t.title,submit:'تأجيل',fields:[{k:'due',l:'تاريخ الاستحقاق الجديد',t:'date',req:1,check:v=>v<today()?'اختر تاريخاً اليوم أو بعده':''},{k:'reason',l:'سبب التأجيل',t:'text',wide:1}],values:{due:dKey(addDays(1))},
+    onSubmit:async v=>{await Store.save('tasks',{...t,due:v.due,description:t.description+(v.reason?`\n(أُجّلت: ${v.reason})`:'')},`تأجيل مهمة إلى ${v.due}`);toast('أُجّلت المهمة.')}})},
+  cancelTask(id){const t=Store.get('tasks',id);openForm({title:'إلغاء مهمة: '+t.title,submit:'تأكيد الإلغاء',fields:[{k:'outcome',l:'سبب الإلغاء',t:'text',req:1,wide:1}],
+    onSubmit:async v=>{await Store.save('tasks',{...t,status:'ملغاة',completedAt:dtKey(new Date()),outcome:v.outcome},'إلغاء مهمة');toast('أُلغيت المهمة.')}})},
+  commDone(id){const m=Store.get('communications',id);openForm({title:'تسجيل متابعة التواصل',intro:`<p class="muted" style="margin-bottom:12px">${h(m.summary)}</p>`,fields:[{k:'followUpNote',l:'نتيجة المتابعة',t:'textarea',req:1,voice:1,wide:1}],
+    onSubmit:async v=>{await Store.save('communications',{...m,followUpDone:true,followUpNote:v.followUpNote},'إتمام متابعة تواصل');toast('سُجّلت المتابعة.')}})},
+  verify(id){const x=Store.get('violations',id);openForm({title:'التحقق من المخالفة',intro:`<p style="margin-bottom:12px"><b>${h(x.category)}</b> — ${h(x.description)}</p>`,submit:'حفظ نتيجة التحقق',
+    fields:[{k:'verification',l:'نتيجة التحقق',t:'select',o:V.verif,req:1},{k:'classification',l:'التصنيف الرسمي (عند الانطباق)',t:'select',o:V.classes2},{k:'evidence',l:'الدليل أو المصدر',t:'text',req:1,wide:1},{k:'note',l:'ملاحظة إدارية',t:'textarea',int:1,wide:1}],values:{...x,verification:x.verification==='بانتظار التحقق'?'مؤكدة':x.verification},
+    onSubmit:async v=>{await Store.save('violations',{...x,verification:v.verification,classification:v.classification,evidence:v.evidence,adminNotes:[x.adminNotes,v.note].filter(Boolean).join('\n')},'تحقق: '+v.verification);toast('حُفظت نتيجة التحقق.')}})},
+  closeViol(id){const x=Store.get('violations',id);openForm({title:'إغلاق سجل المخالفة',intro:`<div class="notice" style="margin-bottom:14px">${ico('info')}<span>يُغلق هذا سجل المخالفة فقط، ولا يُغلق ملف المتابعة المرتبط.</span></div>`,submit:'إغلاق السجل',fields:[{k:'closeNote',l:'ملاحظة الإغلاق',t:'text',req:1,wide:1}],
+    onSubmit:async v=>{await Store.save('violations',{...x,recordStatus:'مغلق',closedAt:dtKey(new Date()),closeNote:v.closeNote},'إغلاق سجل مخالفة');toast('أُغلق سجل المخالفة.')}})},
+  reopenViol(id){const x=Store.get('violations',id);openForm({title:'إعادة فتح سجل المخالفة',fields:[{k:'note',l:'سبب إعادة الفتح',t:'text',req:1,wide:1}],
+    onSubmit:async v=>{await Store.save('violations',{...x,recordStatus:'مفتوح',closeNote:'',adminNotes:[x.adminNotes,'إعادة فتح: '+v.note].filter(Boolean).join('\n')},'إعادة فتح سجل مخالفة');toast('أُعيد فتح السجل.')}})},
+  refStatus(id){const r=Store.get('referrals',id);openForm({title:'تحديث حالة الإحالة',fields:[{k:'status',l:'الحالة',t:'select',o:V.refStatus,req:1}],values:r,
+    onSubmit:async v=>{await Store.save('referrals',{...r,status:v.status},'حالة الإحالة: '+v.status);toast('حُدّثت حالة الإحالة.')}})},
+  reviewUnd(id){const u=Store.get('undertakings',id);openForm({title:'مراجعة التعهد',intro:`<p style="margin-bottom:12px">${h(u.summary)}</p>`,fields:[{k:'status',l:'نتيجة المراجعة',t:'select',o:V.undStatus,req:1},{k:'reviewDate',l:'موعد المراجعة التالية (إن استمر)',t:'date'},{k:'reviewNote',l:'ملاحظة المراجعة',t:'textarea',req:1,voice:1,wide:1}],values:{status:'رُوجع — ملتزم',reviewDate:u.reviewDate},
+    onSubmit:async v=>{await Store.save('undertakings',{...u,...v},'مراجعة تعهد: '+v.status);toast('سُجّلت مراجعة التعهد.')}})},
+  nextAction(id){const c=Store.get('cases',id);openForm({title:'الإجراء التالي: '+c.title,fields:[{k:'nextAction',l:'الإجراء التالي',t:'text',req:1,wide:1},{k:'nextDate',l:'الموعد',t:'date',req:1},{k:'responsible',l:'المسؤول',t:'text',req:1},{k:'mkTask',l:'إنشاء مهمة متابعة بهذا الموعد',t:'check'}],values:{...c,responsible:c.responsible||'وكيل شؤون الطلاب',mkTask:true},
+    onSubmit:async v=>{await Store.save('cases',{...c,nextAction:v.nextAction,nextDate:v.nextDate,responsible:v.responsible},'تحديد الإجراء التالي');
+      if(v.mkTask)await Store.save('tasks',{id:uid('TSK'),studentId:c.studentId,caseId:c.id,title:v.nextAction,description:'',due:v.nextDate,status:'مفتوحة',completedAt:'',outcome:''},'مهمة من الإجراء التالي');toast('حُدّد الإجراء التالي.')}})},
+  caseStatus(id){const c=Store.get('cases',id);openForm({title:'تغيير حالة الملف: '+c.title,note:'للإغلاق استخدم «إغلاق الملف».',fields:[{k:'status',l:'الحالة الجديدة',t:'select',o:V.caseStatus.filter(x=>x!=='مغلقة'),req:1},{k:'note',l:'سبب التغيير',t:'text',req:1,wide:1}],values:c,
+    onSubmit:async v=>{if(v.status===c.status){toast('لم تتغير الحالة.');return}await Store.save('cases',{...c,status:v.status,history:[...(c.history||[]),{at:dtKey(new Date()),from:c.status,to:v.status,note:v.note}]},`حالة الملف: ${c.status} ← ${v.status}`);toast('حُدّثت حالة الملف.')}})},
+  closeCase(id){const c=Store.get('cases',id);const ot=Store.where('tasks',t=>t.caseId===id&&t.status==='مفتوحة');const pv=(c.violations||[]).map(x=>Store.get('violations',x)).filter(x=>x&&x.verification==='بانتظار التحقق');
+    openForm({title:'إغلاق ملف المتابعة: '+c.title,submit:'إغلاق الملف',intro:(ot.length||pv.length)?`<div class="notice gold" style="margin-bottom:14px">${ico('alert')}<span>${ot.length?`يرتبط بالملف ${ot.length} مهام مفتوحة لن تُغلق تلقائياً. `:''}${pv.length?`توجد ${pv.length} مخالفة بانتظار التحقق.`:''}</span></div>`:'',
+      fields:[{k:'closedAt',l:'تاريخ الإغلاق',t:'date',req:1},{k:'closeReason',l:'سبب الإغلاق',t:'textarea',req:1,wide:1}],values:{closedAt:today()},
+      onSubmit:async v=>{await Store.save('cases',{...c,status:'مغلقة',closedAt:v.closedAt,closeReason:v.closeReason,nextAction:'',nextDate:'',history:[...(c.history||[]),{at:dtKey(new Date()),from:c.status,to:'مغلقة',note:v.closeReason}]},'إغلاق ملف متابعة');toast('أُغلق ملف المتابعة.')}})},
+  reopenCase(id){const c=Store.get('cases',id);openForm({title:'إعادة فتح الملف: '+c.title,fields:[{k:'note',l:'سبب إعادة الفتح',t:'text',req:1,wide:1},{k:'nextAction',l:'الإجراء التالي',t:'text',wide:1},{k:'nextDate',l:'الموعد',t:'date',check:(v,a)=>a.nextAction&&!v?'حدّد الموعد':''}],
+    onSubmit:async v=>{await Store.save('cases',{...c,status:'قيد المتابعة',closedAt:'',closeReason:'',reopened:(c.reopened||0)+1,nextAction:v.nextAction,nextDate:v.nextDate,history:[...(c.history||[]),{at:dtKey(new Date()),from:'مغلقة',to:'قيد المتابعة',note:'إعادة الفتح: '+v.note}]},'إعادة فتح ملف');toast('أُعيد فتح الملف.')}})},
+};
+
+/* =====================================================================
+   MODULE 11 — VOICE DICTATION (browser speech recognition; never auto-saves)
+   ===================================================================== */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let REC=null,pendingVoice=null;
+function voiceStart(ta){
+  stopVoice();
+  let box=ta.closest('.fld').querySelector('.voice');
+  if(!box){box=document.createElement('div');box.className='voice';box.innerHTML=`<div class="v-live" role="status">جارٍ الاستماع… تحدث بوضوح</div><label class="sr" for="${ta.id}-v">النص المملى</label><textarea id="${ta.id}-v" placeholder="سيظهر النص هنا، ويمكنك تعديله قبل إدراجه"></textarea><div class="btns"><button type="button" class="btn sm" data-v="stop">إيقاف</button><button type="button" class="btn sm pri" data-v="insert">إدراج في الحقل</button><button type="button" class="btn sm ghost" data-v="cancel">إلغاء</button></div><p class="v-note">لا يُحفظ أي تسجيل صوتي. راجع النص وعدّله قبل إدراجه؛ لن يُحفظ القيد إلا بعد تأكيدك.</p>`;ta.closest('.fld').appendChild(box)}
+  box.hidden=false;box.classList.remove('stopped');const vt=box.querySelector('textarea');vt.value='';const live=box.querySelector('.v-live');live.textContent='جارٍ الاستماع… تحدث بوضوح';
+  box.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const k=b.dataset.v;
+    if(k==='stop')stopVoice();
+    if(k==='insert'){stopVoice();const t=vt.value.trim();if(t){ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+t;ta.dispatchEvent(new Event('input',{bubbles:true}))}box.hidden=true;ta.focus()}
+    if(k==='cancel'){stopVoice();box.hidden=true;ta.focus()}};
+  let fin='';
+  try{
+    REC=new SR();REC.lang='ar-SA';REC.interimResults=true;REC.continuous=true;
+    REC.onresult=e=>{let tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+' ';else tmp+=r[0].transcript}vt.value=(fin+tmp).trim()};
+    REC.onerror=e=>{const m={'not-allowed':'لم يُسمح باستخدام الميكروفون. يمكنك الكتابة يدوياً.','no-speech':'لم يُلتقط كلام. حاول مجدداً أو اكتب يدوياً.','network':'تعذّر الوصول لخدمة التعرّف على الكلام. اكتب يدوياً.','audio-capture':'لم يُعثر على ميكروفون.'};live.textContent=m[e.error]||'توقف الإملاء بسبب خطأ. اكتب يدوياً.';box.classList.add('stopped')};
+    REC.onend=()=>{box.classList.add('stopped');if(/جارٍ/.test(live.textContent))live.textContent='توقف الاستماع — راجع النص وعدّله ثم أدرجه';REC=null};
+    REC.start();vt.focus();
+  }catch(err){live.textContent='تعذّر بدء الإملاء الصوتي في هذا المتصفح. اكتب يدوياً.';box.classList.add('stopped')}
+}
+function stopVoice(){if(REC){try{REC.stop()}catch{}}}
+
+/* =====================================================================
+   MODULE 12 — QUICK ENTRY (referral / violation in seconds, review before save)
+   ===================================================================== */
+const QE={sid:null,kind:'referral',isNew:false,stage:'edit',saved:null,resIdx:-1};
+const fillSel=(id,list,blank)=>{$('#'+id).innerHTML=(blank?`<option value="">${blank}</option>`:'')+opts(list).filter(([v])=>v!=='').map(([v,l])=>`<option value="${h(v)}">${h(l)}</option>`).join('')};
+function qeInitSelects(){
+  fillSel('qe-sgrade',V.grades);fillSel('qe-scls',V.classes);fillSel('qe-rcat',V.refCats,'— اختر —');fillSel('qe-vcat',V.violCats,'— اختر —');
+  fillSel('qe-rsrc',V.refSources);fillSel('qe-verif',V.verif);fillSel('qe-class',V.classes2,'— غير محدد —');fillSel('qe-vact',V.actTypes,'— بدون —');
+}
+function openQuick(o={}){
+  QE.sid=null;QE.isNew=false;QE.stage='edit';QE.saved=null;QE.resIdx=-1;
+  $('#qe-form').reset();$$('#qe .err').forEach(e=>e.textContent='');$$('#qe [aria-invalid]').forEach(e=>e.removeAttribute('aria-invalid'));
+  $$('#qe .voice').forEach(v=>v.hidden=true);
+  $('#qe-date').value=o.date||dtKey(new Date());
+  if(o.desc)$('#qe-desc').value=o.desc;
+  qeKind(o.kind||'referral');
+  $('#qe-res').hidden=true;$('#qe-new').hidden=true;$('#qe-sel').innerHTML='';
+  if(o.sid&&Q.student(o.sid))qeSelect(o.sid);
+  if(o.relatedReferral){$('#qe-rel').value=o.relatedReferral;$('#qe-evidence').value='إفادة المعلم المُحيل'}
+  qeStage('edit');
+  const d=$('#qe');if(!d.open)d.showModal();
+  (QE.sid?$('#qe-date'):$('#qe-q')).focus();
+}
+function qeKind(k){
+  QE.kind=k;$$('#qe [data-act=qeKind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===k));
+  $$('#qe [data-k]').forEach(el=>el.hidden=el.dataset.k!==k);
+  $('#qe-kind-hint').textContent=k==='referral'?'الإحالة بلاغ من معلم، ولا تُعدّ مخالفة موثقة. يمكن توثيق مخالفة مرتبطة بها لاحقاً بعد التحقق.':'المخالفة الموثقة قيد رسمي يستند إلى دليل أو مصدر، وتبدأ بحالة تحقق تحددها أنت.';
+}
+function qeSearch(){
+  const q=$('#qe-q').value.trim();const box=$('#qe-res');
+  if(QE.sid){QE.sid=null;$('#qe-sel').innerHTML=''}
+  if(!q){box.hidden=true;$('#qe-new').hidden=true;QE.isNew=false;return}
+  const n=norm(q);const res=Store.all('students').filter(s=>norm(s.name).includes(n)||s.id.startsWith(q)).slice(0,6);
+  QE.resIdx=-1;
+  box.innerHTML=res.map((s,i)=>`<li role="option" data-act="qePick" data-id="${h(s.id)}" id="qer-${i}"><span><b>${h(s.name)}</b> <small>${h(s.grade)} / ${h(s.cls)}</small></span><small class="num">${h(s.id)}</small></li>`).join('')+`<li role="option" data-act="qeNew" id="qer-${res.length}"><span>${ico('plus')} إنشاء ملف لطالب جديد: «${h(q)}»</span></li>`;
+  box.hidden=false;
+}
+function qeSelect(sid){
+  QE.sid=sid;QE.isNew=false;const s=Q.student(sid);$('#qe-res').hidden=true;$('#qe-new').hidden=true;$('#qe-q').value=s.name;$('#err-qe-q').textContent='';
+  const R=Q.recs(sid);const rr=Q.recentRefs(sid);const tch=new Set(rr.map(r=>r.teacher)).size;
+  const recent=[...R.referrals.map(r=>({t:'referral',at:r.date,x:`${r.teacher}: ${r.category}`})),...R.violations.map(v=>({t:'violation',at:v.date,x:`${v.category} — ${v.verification}`}))].sort((a,b)=>ts(b.at)-ts(a.at)).slice(0,4);
+  $('#qe-sel').innerHTML=`<div class="qe-card"><div class="h"><div><b>${h(s.name)}</b><div class="muted" style="font-size:13px">${h(s.id)} — ${h(s.grade)} / ${h(s.cls)} — ${R.referrals.length} إحالات، ${R.violations.filter(Q.documented).length} مخالفات موثقة</div></div><button type="button" class="btn sm ghost" data-act="qeClear">تغيير</button></div>
+    ${recent.length?`<ul>${recent.map(e=>`<li><span class="tag t-${e.t}">${TYPES[e.t].l}</span><span class="num muted">${h(fmtDs(e.at))}</span><span>${h(e.x)}</span></li>`).join('')}</ul>`:'<p class="muted" style="font-size:13px;margin-top:6px">لا توجد قيود سابقة.</p>'}
+    ${rr.length>=2?`<div class="notice">${ico('info')}<span>هذا الطالب لديه ${plural(rr.length,'إحالة واحدة','إحالتان','إحالات','إحالة')} خلال آخر 7 أيام من ${plural(tch,'معلم واحد','معلمَين','معلمين','معلماً')}.</span></div>`:''}</div>`;
+  const rel=$('#qe-rel');const cur=rel.value;rel.innerHTML=`<option value="">— بدون —</option>`+R.referrals.sort((a,b)=>ts(b.date)-ts(a.date)).map(r=>`<option value="${h(r.id)}">${h(Q.label(r.id))}</option>`).join('');rel.value=cur;
+}
+function qeNew(){
+  const q=$('#qe-q').value.trim();QE.isNew=true;QE.sid=null;$('#qe-res').hidden=true;$('#qe-sel').innerHTML='';$('#qe-new').hidden=false;
+  if(/^\d+$/.test(q)){$('#qe-sid').value=q;$('#qe-sname').value=''}else{$('#qe-sname').value=q;$('#qe-sid').value=''}
+  $('#qe-rel').innerHTML='<option value="">— بدون —</option>';
+  ($('#qe-sid').value?$('#qe-sname'):$('#qe-sid')).focus();
+}
+function qeValues(){
+  const g=id=>$('#'+id).value.trim();const k=QE.kind;
+  return{kind:k,date:g('qe-date'),desc:g('qe-desc'),follow:g('qe-follow'),notes:g('qe-notes'),
+    rcat:g('qe-rcat'),teacher:g('qe-teacher'),subject:g('qe-subject'),rsrc:g('qe-rsrc'),init:g('qe-init'),
+    vcat:g('qe-vcat'),evidence:g('qe-evidence'),verif:g('qe-verif'),cls:g('qe-class'),rel:g('qe-rel'),vact:g('qe-vact'),
+    nsid:g('qe-sid'),nname:g('qe-sname'),ngrade:g('qe-sgrade'),ncls:g('qe-scls')};
+}
+function qeValidate(v){
+  const errs={};
+  if(!QE.sid&&!QE.isNew)errs['qe-q']='اختر طالباً أو أنشئ ملفاً جديداً';
+  if(QE.isNew){if(!/^\d{4,12}$/.test(v.nsid))errs['qe-sid']='أدخل رقماً مدرسياً صحيحاً (أرقام فقط)';else if(Q.student(v.nsid))errs['qe-sid']=`هذا الرقم مسجل للطالب ${Q.student(v.nsid).name}`;if(v.nname.split(/\s+/).length<2)errs['qe-sname']='أدخل الاسم الكامل'}
+  if(!v.date)errs['qe-date']='مطلوب';
+  if(!v.desc)errs['qe-desc']='الوصف مطلوب';
+  if(v.kind==='referral'){if(!v.rcat)errs['qe-rcat']='مطلوب';if(!v.teacher)errs['qe-teacher']='مطلوب';if(!v.subject)errs['qe-subject']='مطلوب'}
+  else{if(!v.vcat)errs['qe-vcat']='مطلوب';if(!v.evidence)errs['qe-evidence']='الدليل أو المصدر مطلوب لتوثيق المخالفة'}
+  $$('#qe .err').forEach(e=>e.textContent='');$$('#qe [aria-invalid]').forEach(e=>e.removeAttribute('aria-invalid'));
+  Object.entries(errs).forEach(([id,m])=>{const e=$('#err-'+id);if(e)e.textContent=m;$('#'+id)?.setAttribute('aria-invalid','true')});
+  const first=Object.keys(errs)[0];if(first)$('#'+first).focus();
+  return!first;
+}
+function qeStage(st){
+  QE.stage=st;$('#qe-edit').hidden=st!=='edit';$('#qe-review').hidden=st!=='review';$('#qe-done').hidden=st!=='done';
+  const f=$('#qe-foot');
+  if(st==='edit'){$('#qe-title').textContent='قيد جديد';f.innerHTML=`<span class="muted" style="font-size:13px">لن يُحفظ شيء قبل المراجعة والتأكيد.</span><div class="btns"><button type="button" class="btn" data-act="closeDlg">إلغاء</button><button type="submit" class="btn pri">مراجعة قبل الحفظ</button></div>`}
+  if(st==='review'){$('#qe-title').textContent='مراجعة القيد قبل الحفظ';f.innerHTML=`<button type="button" class="btn" data-act="qeBack">${ico('edit')}رجوع للتعديل</button><button type="button" class="btn pri" data-act="qeCommit">${ico('check')}تأكيد الحفظ</button>`}
+  if(st==='done'){$('#qe-title').textContent='تم الحفظ';f.innerHTML=`<button type="button" class="btn" data-act="closeDlg">إغلاق</button><div class="btns"><button type="button" class="btn" data-act="qeAnother">قيد جديد</button><button type="button" class="btn pri" data-act="qeOpen">فتح ملف الطالب</button></div>`}
+}
+function qeReview(){
+  const v=qeValues();if(!qeValidate(v))return;QE.v=v;
+  const s=QE.isNew?{id:v.nsid,name:v.nname,grade:v.ngrade,cls:v.ncls}:Q.student(QE.sid);
+  const rows=[['الطالب',`${s.name} — ${s.id} — ${s.grade} / ${s.cls}${QE.isNew?' (ملف جديد)':''}`],['نوع القيد',v.kind==='referral'?'إحالة من معلم':'مخالفة موثقة'],['التاريخ والوقت',fmtDT(v.date)]];
+  if(v.kind==='referral')rows.push(['نوع الإحالة',v.rcat],['المعلم / المادة',`${v.teacher} — ${v.subject}`],['مكان الملاحظة',v.rsrc],['الوصف',v.desc],['الإجراء الأولي',v.init||'—']);
+  else rows.push(['فئة المخالفة',v.vcat],['الدليل أو المصدر',v.evidence],['حالة التحقق',v.verif],['التصنيف',v.cls||'—'],['إحالة مرتبطة',v.rel?Q.label(v.rel):'—'],['الوصف',v.desc],['إجراء إداري أولي',v.vact?`سيُنشأ إجراء: ${v.vact}`:'—']);
+  rows.push(['مهمة متابعة',v.follow?`ستُنشأ مهمة بتاريخ ${fmtD(v.follow)}`:'—'],['ملاحظات داخلية',v.notes||'—']);
+  $('#qe-review').innerHTML=`<div class="notice gold" style="margin-bottom:16px">${ico('info')}<span>راجع البيانات. لن يُحفظ القيد إلا بعد الضغط على «تأكيد الحفظ».</span></div><dl>${rows.map(([a,b])=>`<dt>${h(a)}</dt><dd>${h(b)}</dd>`).join('')}</dl>`;
+  qeStage('review');$('#qe-foot .pri').focus();
+}
+async function qeCommit(){
+  const v=QE.v;const btn=$('#qe-foot .pri');btn.disabled=true;
+  try{
+    let sid=QE.sid;
+    if(QE.isNew){await Store.save('students',{id:v.nsid,name:v.nname,grade:v.ngrade,cls:v.ncls,active:true},'إنشاء ملف طالب');sid=v.nsid}
+    let rec;
+    if(v.kind==='referral'){rec={id:uid('REF'),studentId:sid,date:v.date,teacher:v.teacher,subject:v.subject,category:v.rcat,description:v.desc,source:v.rsrc,initialAction:v.init,notes:v.notes,status:'جديدة'};await Store.save('referrals',rec,'إحالة: '+v.rcat)}
+    else{rec={id:uid('VIO'),studentId:sid,date:v.date,category:v.vcat,description:v.desc,evidence:v.evidence,verification:v.verif,classification:v.cls,relatedReferral:v.rel,adminNotes:v.notes,recordStatus:'مفتوح'};await Store.save('violations',rec,'مخالفة: '+v.vcat);
+      if(v.rel){const r=Store.get('referrals',v.rel);if(r&&r.status==='جديدة')await Store.save('referrals',{...r,status:'قيد المعالجة'},'ربط الإحالة بمخالفة موثقة')}
+      if(v.vact)await Store.save('actions',{id:uid('ACT'),studentId:sid,date:v.date,type:v.vact,description:'إجراء أولي عند توثيق المخالفة',related:rec.id,responsible:'وكيل شؤون الطلاب',parentNotified:'لم يُبلَّغ بعد',outcome:'',documentation:''},'إجراء أولي')}
+    if(v.follow)await Store.save('tasks',{id:uid('TSK'),studentId:sid,caseId:'',title:`متابعة ${v.kind==='referral'?'إحالة':'مخالفة'}: ${v.kind==='referral'?v.rcat:v.vcat}`,description:v.desc,due:v.follow,status:'مفتوحة',completedAt:'',outcome:''},'مهمة متابعة');
+    await touchStudent(sid);
+    QE.saved={sid,key:(v.kind==='referral'?'referrals:':'violations:')+rec.id};
+    const s=Q.student(sid);
+    $('#qe-done').innerHTML=`${ico('check')}<h3>سُجّل القيد في ملف ${h(s.name)}</h3><p class="muted">${v.kind==='referral'?'إحالة من '+h(v.teacher):'مخالفة: '+h(v.vcat)} — ${h(fmtDT(v.date))}</p>`;
+    qeStage('done');render();
+  }catch(e){console.error(e);toast('تعذّر الحفظ: '+safeErr(e),'err')}finally{btn.disabled=false}
+}
+$('#qe-form').addEventListener('submit',e=>{e.preventDefault();if(QE.stage==='edit')qeReview()});
+$('#qe-q').addEventListener('input',qeSearch);
+$('#qe-q').addEventListener('keydown',e=>{const items=$$('#qe-res [role=option]');if($('#qe-res').hidden||!items.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();QE.resIdx=(QE.resIdx+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items.forEach((x,i)=>x.setAttribute('aria-selected',i===QE.resIdx))}
+  if(e.key==='Enter'){e.preventDefault();(items[QE.resIdx]||items[0]).click()}});
+$('#qe-sid').addEventListener('input',e=>{const s=Q.student(e.target.value.trim());$('#err-qe-sid').textContent=s?`هذا الرقم مسجل للطالب ${s.name} — اختره من البحث بدلاً من إنشاء ملف جديد.`:''});
+$('#qe').addEventListener('close',stopVoice);
+$('#fm').addEventListener('close',stopVoice);
+
+/* =====================================================================
+   MODULE 13 — COMMAND SEARCH (header)
+   ===================================================================== */
+const CMDS=[{l:'قيد جديد (إحالة أو مخالفة)',run:()=>openQuick()},{l:'مساحة المتابعة',run:()=>go('followup')},{l:'التقارير',run:()=>go('reports')},{l:'سجل الطلاب',run:()=>go('students')},{l:'المكتب',run:()=>go('desk')},{l:'البيانات والربط',run:()=>go('settings')}];
+let CMD={items:[],i:0};
+function cmdRender(){
+  const inp=$('#cmd'),pop=$('#cmd-pop');const q=inp.value.trim();const n=norm(q);
+  const stus=Store.all('students').filter(s=>!q||norm(s.name).includes(n)||s.id.startsWith(q)).sort((a,b)=>ts(Q.lastAt(b.id))-ts(Q.lastAt(a.id))).slice(0,q?7:5);
+  const cmds=CMDS.filter(c=>!q||norm(c.l).includes(n));
+  CMD.items=[...stus.map(s=>({run:()=>go('student',{sid:s.id})})),...cmds];CMD.i=0;
+  let i=0;const opt=(inner,meta='')=>`<div role="option" id="cmd-o${i}" aria-selected="${i===0}" data-i="${i++}">${inner}${meta?`<span class="meta">${meta}</span>`:''}</div>`;
+  pop.innerHTML=(stus.length?`<h4>${q?'الطلاب':'آخر الطلاب نشاطاً'}</h4>`+stus.map(s=>opt(`${ico('users')}<span><b>${h(s.name)}</b> <span class="muted" style="font-size:13px">${h(s.grade)} / ${h(s.cls)}</span></span>`,h(s.id))).join(''):q?`<p class="empty">لا يوجد طالب مطابق. يمكنك إنشاء ملف عبر «قيد جديد».</p>`:'')+(cmds.length?`<h4>أوامر</h4>`+cmds.map(c=>opt(`${ico('back')}<span>${h(c.l)}</span>`)).join(''):'');
+  pop.hidden=false;inp.setAttribute('aria-expanded','true');inp.setAttribute('aria-activedescendant','cmd-o0');
+}
+function cmdClose(){$('#cmd-pop').hidden=true;$('#cmd').setAttribute('aria-expanded','false')}
+function cmdRun(i){const it=CMD.items[i];if(!it)return;cmdClose();$('#cmd').value='';$('#cmd').blur();it.run()}
+$('#cmd').addEventListener('input',cmdRender);
+$('#cmd').addEventListener('focus',cmdRender);
+$('#cmd').addEventListener('blur',()=>setTimeout(cmdClose,150));
+$('#cmd').addEventListener('keydown',e=>{const n=CMD.items.length;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!n)return;CMD.i=(CMD.i+(e.key==='ArrowDown'?1:-1)+n)%n;$$('#cmd-pop [role=option]').forEach(o=>o.setAttribute('aria-selected',+o.dataset.i===CMD.i));$('#cmd').setAttribute('aria-activedescendant','cmd-o'+CMD.i);$('#cmd-o'+CMD.i)?.scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){e.preventDefault();cmdRun(CMD.i)}
+  else if(e.key==='Escape'){cmdClose();e.target.blur()}});
+$('#cmd-pop').addEventListener('mousedown',e=>{const o=e.target.closest('[role=option]');if(o){e.preventDefault();cmdRun(+o.dataset.i)}});
+
+/* =====================================================================
+   MODULE 14 — EVENT DELEGATION
+   ===================================================================== */
+const ACT={
+  nav:el=>go(el.dataset.f||el.dataset.view),
+  quick:el=>openQuick({sid:el.dataset.sid,kind:el.dataset.kind}),
+  openStudent:el=>{$$('dialog[open]').forEach(d=>d.close());go('student',{sid:el.dataset.id,sel:el.dataset.sel||null})},
+  sel:el=>{const k=el.dataset.key;if(!k||!Store.get(k.split(':')[0],k.split(':')[1]))return;S.sel=k;$$('.ev').forEach(x=>x.setAttribute('aria-selected',x.dataset.key===k));renderCtx();if(matchMedia('(max-width:1280px)').matches)document.body.classList.add('ctx-open');$('#ctx').scrollTop=0},
+  ctxClose:()=>{document.body.classList.remove('ctx-open');if(S.sel){S.sel=null;$$('.ev').forEach(x=>x.setAttribute('aria-selected','false'));renderCtx()}},
+  ctxOpen:()=>document.body.classList.add('ctx-open'),
+  add:el=>openRecordForm(el.dataset.coll,el.dataset.sid,null,el.dataset.related?{related:el.dataset.related}:{}),
+  edit:el=>{const c=el.dataset.coll,r=Store.get(c,el.dataset.id);if(r)openRecordForm(c,c==='students'?r.id:r.studentId,r)},
+  toViolation:el=>{const r=Store.get('referrals',el.dataset.id);openQuick({sid:r.studentId,kind:'violation',relatedReferral:r.id,desc:r.description,date:r.date})},
+  report:el=>{S.rpSid=el.dataset.id;S.rp=null;go('reports')},
+  tlOrder:()=>{S.tl.asc=!S.tl.asc;render()},
+  tlReset:()=>{S.tl={from:'',to:'',type:'',teacher:'',subject:'',cat:'',status:'',asc:S.tl.asc};render()},
+  rpType:el=>{S.rp.type=el.dataset.t;S.rp.ex=new Set();render()},
+  print:()=>{const p=$('#rp-preview');if(!p)return;$('#print').innerHTML=p.innerHTML;window.print()},
+  closeDlg:el=>el.closest('dialog').close(),
+  qeKind:el=>qeKind(el.dataset.kind),
+  qePick:el=>{qeSelect(el.dataset.id);$('#qe-date').focus()},
+  qeNew:()=>qeNew(),
+  qeClear:()=>{QE.sid=null;$('#qe-sel').innerHTML='';$('#qe-q').value='';$('#qe-q').focus()},
+  qeBack:()=>qeStage('edit'),
+  qeCommit:()=>qeCommit(),
+  qeAnother:()=>openQuick(),
+  qeOpen:()=>{$('#qe').close();go('student',{sid:QE.saved.sid,sel:QE.saved.key})},
+  voice:el=>{const ta=$('#'+el.dataset.target);if(!SR){toast('الإملاء الصوتي غير مدعوم في هذا المتصفح (يدعمه عادةً Chrome وEdge وSafari). يمكنك الكتابة يدوياً.');el.classList.add('off');return}
+    if(!Prefs.get('voice',false)){pendingVoice=ta;$('#vc').showModal();return}voiceStart(ta)},
+  vcYes:()=>{Prefs.set('voice',true);$('#vc').close();if(pendingVoice)voiceStart(pendingVoice);pendingVoice=null},
+  vcNo:()=>{$('#vc').close();if(pendingVoice)pendingVoice.focus();pendingVoice=null},
+  resetDemo:()=>openForm({title:'إعادة تعيين البيانات التجريبية',intro:'<p>ستُحذف كل التعديلات التجريبية في هذا المتصفح وتُستعاد البيانات الوهمية الأصلية بتواريخ محدّثة.</p>',submit:'إعادة التعيين',fields:[{k:'ok',l:'أؤكد إعادة تعيين البيانات التجريبية',t:'check',check:v=>v?'':'يلزم التأكيد'}],onSubmit:async()=>{Store.adapter.reset();await Store.use(Store.adapter);S.sid=null;S.rp=null;toast('أُعيد تعيين البيانات التجريبية.')}}),
+  exportData:()=>{const data={exportedAt:new Date().toISOString(),mode:Store.adapter.kind};COLLS.forEach(c=>data[c]=Store.all(c));const b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`rasd-${Store.adapter.kind}-${today()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('صُدّرت نسخة من البيانات. احفظها في مكان آمن.')},
+  clearLogo:()=>{Prefs.set('logo','');render()},
+  fbSave:()=>{const c=fbParse();if(c){LS.set('rasd.fbconfig',JSON.stringify(c));$('#fb-status').textContent='الإعدادات صالحة شكلياً وحُفظت في هذا المتصفح. لم يُختبر الاتصال بعد.'}},
+  fbConnect:async()=>{const c=fbParse();if(!c)return;const email=$('#fb-email').value.trim(),pass=$('#fb-pass').value;const st=$('#fb-status');
+    if(!email||!pass){st.textContent='أدخل البريد الإلكتروني وكلمة المرور.';return}
+    st.textContent='جارٍ تحميل مكتبة Firebase والاتصال…';
+    const ad=new FirestoreAdapter(c);
+    try{await ad.connect();await ad.signIn(email,pass);await Store.use(ad);LS.set('rasd.fbconfig',JSON.stringify(c));S.sid=null;S.rp=null;$('#fb-pass').value='';toast('تم الاتصال. راجع قواعد الأمان قبل إدخال بيانات حقيقية.');render()}
+    catch(e){console.error(e);st.textContent='تعذّر الاتصال: '+safeErr(e)+'. لم يتغير وضع البيانات.';if(Store.adapter!==ad)try{ad.dispose()}catch{}}},
+  fbSignOut:async()=>{try{await Store.adapter.signOut()}catch{}await Store.use(new DemoAdapter());S.sid=null;S.rp=null;toast('سُجّل الخروج. عاد النظام إلى الوضع التجريبي.');render()},
+  ...Object.fromEntries(Object.keys(WF).map(k=>[k,el=>WF[k](el.dataset.id)])),
+};
+function fbParse(){
+  const e=$('#err-fb-cfg');let txt=$('#fb-cfg').value.trim();e.textContent='';
+  txt=txt.replace(/^[^{]*/,'').replace(/;?\s*$/,'');
+  let c;try{c=JSON.parse(txt)}catch{try{c=JSON.parse(txt.replace(/([{,]\s*)([A-Za-z_]+)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*}/,'}'))}catch{e.textContent='تعذّر قراءة الإعدادات. الصقها بصيغة JSON.';return null}}
+  const need=['apiKey','authDomain','projectId','appId'].filter(k=>!c[k]);if(need.length){e.textContent='حقول ناقصة: '+need.join('، ');return null}
+  return{apiKey:c.apiKey,authDomain:c.authDomain,projectId:c.projectId,appId:c.appId,...(c.storageBucket?{storageBucket:c.storageBucket}:{}),...(c.messagingSenderId?{messagingSenderId:c.messagingSenderId}:{})};
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;const a=ACT[el.dataset.act];if(!a)return;
+  if(el.tagName==='A'||el.closest('a[data-act]'))e.preventDefault();
+  try{a(el)}catch(err){console.error(err);toast('تعذّر تنفيذ العملية.','err')}
+});
+document.addEventListener('keydown',e=>{
+  const t=e.target;const typing=/INPUT|TEXTAREA|SELECT/.test(t.tagName)||t.isContentEditable;
+  if((e.key==='Enter'||e.key===' ')&&!typing&&t.matches('[data-act][tabindex],tr[data-act]')){e.preventDefault();t.click();return}
+  if(document.querySelector('dialog[open]'))return;
+  if(!typing&&(e.key==='/'||((e.ctrlKey||e.metaKey)&&e.code==='KeyK'))){e.preventDefault();$('#cmd').focus();return}
+  if(!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.code==='KeyN'){e.preventDefault();openQuick(S.view==='student'?{sid:S.sid}:{});return}
+  if(e.key==='Escape'&&document.body.classList.contains('ctx-open'))ACT.ctxClose();
+});
+const ON={
+  stuFilter:()=>{S.stuQ=$('#stu-q').value;S.stuGrade=$('#stu-g').value;S.stuSort=$('#stu-s').value;renderStudentRows()},
+  tlFilter:()=>{Object.assign(S.tl,{from:$('#tl-from').value,to:$('#tl-to').value,type:$('#tl-type').value,teacher:$('#tl-teacher').value,subject:$('#tl-subject').value,cat:$('#tl-cat').value,status:$('#tl-status').value});
+    if(S.tl.from&&S.tl.to&&S.tl.from>S.tl.to){toast('تاريخ البداية بعد تاريخ النهاية.','err')}renderTimeline()},
+  rpCtl:()=>{const sid=$('#rp-sid').value;if(sid!==S.rp.sid)S.rp.ex=new Set();Object.assign(S.rp,{sid,from:$('#rp-from').value,to:$('#rp-to').value});renderReport()},
+  rpSec:el=>{S.rp.sec[el.value]=el.checked;renderReport()},
+  rpItem:el=>{el.checked?S.rp.ex.delete(el.value):S.rp.ex.add(el.value);renderReport(true)},
+  pref:el=>Prefs.set(el.dataset.k,el.value.trim()),
+  voicePref:el=>Prefs.set('voice',el.checked),
+  logo:el=>{const f=el.files[0];if(!f)return;if(f.size>600000){toast('حجم الملف كبير؛ الحد 600 كيلوبايت.','err');return}const r=new FileReader();r.onload=()=>{Prefs.set('logo',r.result);render();toast('حُفظ الشعار لاستخدامه في التقارير المطبوعة.')};r.readAsDataURL(f)},
+};
+['input','change'].forEach(type=>document.addEventListener(type,e=>{const el=e.target.closest('[data-on]');if(!el)return;
+  if(type==='input'&&!/stuFilter|tlFilter/.test(el.dataset.on))return;
+  if(type==='change'&&el.dataset.on==='stuFilter'&&el.type==='search')return;
+  const f=ON[el.dataset.on];if(f)f(el)}));
+
+/* =====================================================================
+   MODULE 15 — TOASTS & BOOT
+   ===================================================================== */
+function toast(msg,kind){const t=document.createElement('div');t.className='toast'+(kind==='err'?' err':'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>t.remove(),kind==='err'?6000:3500)}
+async function boot(){
+  qeInitSelects();
+  try{await Store.use(new DemoAdapter())}catch(e){console.error(e);$('#main').innerHTML=`<div class="notice red">${ico('alert')}<span>تعذّر تحميل البيانات. أعد تحميل الصفحة.</span></div>`;return}
+  const teachers=[...new Set(Store.all('referrals').map(r=>r.teacher))];
+  $('#dl-teachers').innerHTML=teachers.map(t=>`<option value="${h(t)}">`).join('');
+  $('#dl-subjects').innerHTML=V.subjects.map(t=>`<option value="${h(t)}">`).join('');
+  Store.on(()=>{if(S.booted)render()});
+  S.booted=true;
+  const v=location.hash.slice(1);go(VIEWS.includes(v)&&v!=='student'?v:'desk');
+}
+boot();
+}
+</script>
+</body>
+</html>
