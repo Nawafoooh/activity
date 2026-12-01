@@ -851,7 +851,7 @@ const opts=o=>o.map(x=>Array.isArray(x)?x:[x,x]);
    ===================================================================== */
 const V={
   grades:['الأول المتوسط','الثاني المتوسط','الثالث المتوسط'],
-  classes:['1','2','3','4','5','6'],
+  classes:['1','2','3','4','5','6','7','8','9','10'],
   subjects:['الرياضيات','العلوم','اللغة الإنجليزية','لغتي','الدراسات الاجتماعية','الدراسات الإسلامية','التربية البدنية','المهارات الرقمية','التربية الفنية','التفكير الناقد'],
   refCats:['سلوك غير لائق داخل الفصل','عدم الانتباه أو كثرة الحديث','عدم إحضار الكتب والأدوات','عدم أداء الواجبات','استخدام الجوال أثناء الحصة','التأخر عن الحصة','رفض المشاركة في الحصة','الإساءة لزميل','أخرى'],
   refSources:['حصة دراسية','الفسحة','المناوبة','النشاط','الطابور الصباحي','أخرى'],
@@ -1696,6 +1696,57 @@ function rosterPreview(){
   $('#ros-prev').innerHTML=out.length?`<p style="margin:12px 0 8px">عدد الطلاب المتعرَّف عليهم: <b>${out.length}</b>${bad?` — الأسطر المتجاهلة: ${bad}`:''}. أول السجلات:</p><div class="scroll"><table class="t"><thead><tr><th>الرقم</th><th>الاسم</th><th>الصف</th><th>الفصل</th></tr></thead><tbody>${out.slice(0,6).map(x=>`<tr><td class="n">${h(x.id)}</td><td>${h(x.name)}</td><td>${h(x.grade||'—')}</td><td>${h(x.cls||'—')}</td></tr>`).join('')}</tbody></table></div>`:`<p class="err" style="color:var(--red);margin-top:10px">لم يُتعرَّف على أي طالب. تأكد أن كل سطر يحوي رقم الطالب واسمه.</p>`;
   $('#ros-save').disabled=!out.length;
 }
+/* Noor (نور) Excel export: one page per sheet, grade/class in the page header, name + ID per student row.
+   Only name, ID, grade and class are kept (no birth dates, nationality or passport data). */
+async function loadXLSX(){
+  if(window.XLSX)return window.XLSX;
+  await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=()=>rej(Object.assign(new Error('NETWORK'),{code:'NETWORK'}));document.head.appendChild(sc)});
+  return window.XLSX;
+}
+function gradeOf(g){return/أول/.test(g)?V.grades[0]:/ثاني/.test(g)?V.grades[1]:/ثالث/.test(g)?V.grades[2]:''}
+function parseNoorBook(wb,X){
+  const out=[],seen=new Set();let skipped=0;
+  wb.SheetNames.forEach(n=>{
+    const rows=X.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false,blankrows:false}).map(r=>r.map(x=>String(x).trim()));
+    let grade='',cls='',nameCol=-1,idCol=-1;
+    const lab=(v,L)=>{const i=v.indexOf(L);return i<0?null:(v.find((x,j)=>j!==i&&x&&x!==':'&&x!==L)||'')};
+    rows.forEach(v=>{const g=lab(v,'الصف');if(g)grade=g;const c=lab(v,'الفصل');if(c!==null)cls=c;
+      const ni=v.indexOf('اسم الطالب');if(ni>=0)nameCol=ni;const ii=v.indexOf('رقمها');if(ii>=0)idCol=ii});
+    if(nameCol<0)return;
+    rows.forEach(v=>{
+      const name=(v[nameCol]||'').replace(/\s+/g,' ');if(!/[\u0600-\u06FF]/.test(name)||/اسم الطالب/.test(name))return;
+      let id=toLat(idCol>=0?v[idCol]:'');if(!/^\d{8,12}$/.test(id))id=toLat(v.find(x=>/^[\d٠-٩]{8,12}$/.test(x))||'');
+      if(!/^\d{8,12}$/.test(id)){skipped++;return}
+      if(seen.has(id))return;seen.add(id);
+      out.push({id,name,grade:gradeOf(grade),cls:toLat(cls).replace(/\D/g,'')});
+    });
+  });
+  return{out,bad:skipped};
+}
+async function rosterFile(el){
+  const f=el.files[0];if(!f)return;const box=$('#ros-prev');box.innerHTML='<p class="muted">جارٍ قراءة الملف…</p>';
+  try{
+    const X=await loadXLSX();const wb=X.read(await f.arrayBuffer(),{type:'array'});
+    let {out}=parseNoorBook(wb,X),bad=0;
+    if(!out.length){const txt=wb.SheetNames.map(n=>X.utils.sheet_to_csv(wb.Sheets[n],{FS:'\t'})).join('\n');({out,bad}=parseRoster(txt))}
+    S.rosterParsed=out;
+    const by={};out.forEach(x=>{const k=x.grade||'دون صف';by[k]=(by[k]||0)+1});
+    box.innerHTML=out.length?`<p style="margin:12px 0 8px">عدد الطلاب في الملف: <b>${out.length}</b>${bad?` — صفوف دون رقم صالح: ${bad}`:''}. ${Object.entries(by).map(([k,v])=>`${h(k)}: ${v}`).join('، ')}.</p><p class="hint">يُحفظ الاسم والرقم والصف والفصل فقط. الحفظ يستبدل القائمة الحالية.</p>`:`<p style="color:var(--red);margin-top:10px">لم يُتعرَّف على طلاب في الملف.</p>`;
+    $('#ros-save').disabled=!out.length;
+  }catch(e){console.error(e);box.innerHTML=`<p style="color:var(--red);margin-top:10px">تعذّرت قراءة الملف${e.code==='NETWORK'?' (يلزم اتصال بالإنترنت لتحميل قارئ Excel)':''}.</p>`}
+  el.value='';
+}
+function rosterAdd(){
+  openForm({title:'إضافة طالب إلى قائمة المدرسة',submit:'إضافة',
+    fields:[{k:'id',l:'رقم الطالب (الهوية أو الإقامة)',t:'text',req:1,check:v=>!/^\d{5,12}$/.test(toLat(v))?'أرقام فقط':Late.person(toLat(v))?'هذا الرقم موجود مسبقاً':''},{k:'name',l:'الاسم الكامل',t:'text',req:1,wide:1,check:v=>v.trim().split(/\s+/).length<2?'أدخل الاسم الكامل':''},{k:'grade',l:'الصف',t:'select',o:V.grades,req:1},{k:'cls',l:'الفصل',t:'select',o:V.classes,req:1}],
+    onSubmit:async v=>{
+      const item={id:toLat(v.id),name:v.name.trim().replace(/\s+/g,' '),grade:v.grade,cls:v.cls};
+      const chunks=Store.all('roster').slice().sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}));
+      let c=chunks.find(x=>(x.items||[]).length<250);
+      const doc=c?{...c,items:[...(c.items||[]),item]}:{id:'ROS-'+(chunks.length+1),items:[item]};
+      await Store.save('roster',doc,'إضافة طالب إلى قائمة المدرسة: '+item.name);toast('أُضيف الطالب إلى القائمة.');
+    }});
+}
 async function rosterSave(){
   const list=S.rosterParsed||[];if(!list.length)return;
   const old=Store.all('roster').length;const chunks=Math.max(old,Math.ceil(list.length/250));const items=[];
@@ -1771,10 +1822,15 @@ const LATE_TAB={
   roster(){
     const n=Store.all('roster').reduce((s,c)=>s+(c.items||[]).length,0);
     return `<section class="panel"><header><h2>قائمة طلاب المدرسة</h2><span class="cnt">المستورد: ${n}</span></header><div class="body" style="display:grid;gap:10px">
-      <p>انسخ من ملف Excel (مثل كشف الطلاب من نظام نور) الأعمدة: <b>رقم الطالب، اسم الطالب، الصف، الفصل</b>، ثم الصقها هنا. تُستخدم القائمة للبحث والمطابقة السريعة فقط، ولا يُنشأ ملف للطالب إلا عند اعتماد أول قيد له. الاستيراد الجديد يستبدل القائمة السابقة.</p>
+      <p>تُستخدم القائمة للبحث والمطابقة السريعة فقط، ولا يُنشأ ملف للطالب إلا عند اعتماد أول قيد له. الاستيراد الجديد يستبدل القائمة السابقة، أما الإضافة اليدوية فتُضاف إليها.</p>
+      ${n?`<p class="muted" style="font-size:13.5px">${V.grades.map(g=>`${g}: ${Store.all('roster').reduce((s,c)=>s+(c.items||[]).filter(x=>x.grade===g).length,0)}`).join('، ')}</p>`:''}
+      <div class="btns"><button class="btn pri" data-act="rosAdd">${ico('plus')}إضافة طالب يدوياً</button>
+        <label class="btn" for="ros-file" style="cursor:pointer">${ico('report')}استيراد ملف Excel من نور</label><input id="ros-file" type="file" accept=".xlsx,.xls,.csv" data-on="rosFile" class="sr"></div>
+      <details><summary style="cursor:pointer;font-weight:600;color:var(--brand-dk);padding:6px 0">أو الصق البيانات من Excel (رقم الطالب، الاسم، الصف، الفصل)</summary>
       <label class="sr" for="ros-in">بيانات الطلاب</label><textarea id="ros-in" rows="8" class="inp" style="height:auto;padding:10px" placeholder="1144556677	فهد محمد العتيبي	الأول المتوسط	2"></textarea>
-      <div class="btns"><button class="btn" data-act="rosPreview">معاينة</button><button class="btn pri" id="ros-save" data-act="rosSave" disabled>حفظ القائمة</button></div>
-      <div id="ros-prev"></div></div></section>`;
+      <div class="btns" style="margin-top:8px"><button class="btn" data-act="rosPreview">معاينة</button></div></details>
+      <div id="ros-prev"></div>
+      <div class="btns"><button class="btn pri" id="ros-save" data-act="rosSave" disabled>حفظ القائمة المستوردة</button></div></div></section>`;
   },
 };
 VIEW.late=()=>{
@@ -2260,6 +2316,7 @@ const ACT={
   postUnmatch:async el=>{const l=Store.get('lateness',el.dataset.id);const p=Late.person(l.studentId);await Store.save('lateness',{...l,studentId:'',raw:p?p.name:l.raw},'',{noAudit:true});render()},
   rosPreview:()=>rosterPreview(),
   rosSave:()=>rosterSave(),
+  rosAdd:()=>rosterAdd(),
   gateCreate:()=>gateLogin(true),
   gateDemo:async()=>{try{sessionStorage.setItem('rasd.mode','demo')}catch{}await Store.use(new DemoAdapter());unlock()},
   syncNow:async()=>{try{const ad=Store.adapter;const lists=await Promise.all(COLLS.map(k=>ad.list(k)));COLLS.forEach((k,i)=>Store.cache[k]=lists[i]);render();toast('تمت المزامنة.')}catch(e){toast(safeErr(e),'err')}},
@@ -2288,6 +2345,7 @@ const ON={
   rpItem:el=>{el.checked?S.rp.ex.delete(el.value):S.rp.ex.add(el.value);renderReport(true)},
   pref:el=>{Prefs.set(el.dataset.k,el.value.trim());if(/lineup|termStart/.test(el.dataset.k))renderChrome()},
   capQ:()=>{capSuggest();const q=$('#cap-q');if(q)q.setAttribute('aria-expanded',String(!$('#cap-res').hidden))},
+  rosFile:el=>rosterFile(el),
   capDate:el=>{S.capDate=el.value||today();render()},
   capTime:el=>{S.capTime=el.value},
   recFilter:()=>{S.recQ=$('#rec-q').value;S.recGrade=$('#rec-g').value;const y=$('#main').scrollTop;$('#late-body').innerHTML=LATE_TAB.record();const q=$('#rec-q');if(document.activeElement!==q&&S.recQ){}q.focus();q.setSelectionRange(q.value.length,q.value.length);$('#main').scrollTop=y},
@@ -2353,4 +2411,5 @@ boot();
 </script>
 </body>
 </html>
+
 
