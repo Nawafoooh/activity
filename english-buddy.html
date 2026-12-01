@@ -83,7 +83,8 @@ h1,h2,p{margin:0}
 .q,.rv{white-space:pre-line}.dl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px dashed var(--line);direction:ltr;text-align:left;font-size:1.1rem}
 .q.long{font-size:1.1rem;line-height:1.8}.pgtxt{font-size:1.25rem;line-height:2;margin-top:12px;text-align:left;direction:ltr}.pg{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:10px;text-align:left;direction:ltr}.pg p{line-height:1.8;margin-top:6px}
 .cert{background:#fff;border:6px double var(--g);border-radius:20px;padding:26px 18px;text-align:center;margin-top:14px}.cert h1{font-size:1.9rem;color:var(--g)}.cname{font-size:1.9rem;color:var(--g);margin:10px 0}.ct{width:100%;margin:12px 0;border-collapse:collapse}.ct td{padding:8px;border-bottom:1px dashed var(--line);text-align:right}.ct td:last-child{text-align:left;font-weight:700}
-@media print{.foot,.top{display:none!important}#app{height:auto;overflow:visible;max-width:none}.scroll{overflow:visible}}
+.prh{display:none}.skr{margin:14px 0}.skr .sh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.skr .sh b{font-size:1rem}.skr .sv{font-weight:800}.skr small{color:#667}.skbar{height:14px;border-radius:99px;background:#e6ebf2;overflow:hidden}.skbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--g2),var(--g))}.skbar.est i{opacity:.55}.sknote{background:var(--bg);border-radius:14px;padding:12px 14px;margin:10px 0;line-height:1.8}
+@media print{.prh{display:block;text-align:center;border-bottom:2px solid var(--g);padding-bottom:8px;margin-bottom:10px}.noprint{display:none!important}.foot,.top{display:none!important}#app{height:auto;overflow:visible;max-width:none}.scroll{overflow:visible}}
 .inst{display:flex;align-items:center;gap:10px;background:#e0f2ef;border:2px solid #b7ddd7;border-radius:16px;padding:10px 12px;margin-bottom:12px}.inst>div{flex:1;display:flex;flex-direction:column}.inst small{color:#3d6a65}.inst .btn{width:auto;padding:10px 16px;font-size:.95rem}.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:20;padding:20px}.mbox{background:#fff;border-radius:20px;padding:22px;max-width:380px;width:100%}.mbox ol{line-height:2.1;padding-right:20px;margin:10px 0 16px}
 .copy{margin-top:auto;padding-top:18px;text-align:center;color:#5f7673;font-size:.85rem;line-height:1.8}
 .ann{background:#fff;border-radius:20px;box-shadow:var(--sh);padding:12px 14px;margin-bottom:12px}.ai{padding:8px 0;border-top:1px dashed var(--line)}.ai:first-of-type{border-top:0}.ai.cong{background:linear-gradient(90deg,#fff8e0,transparent);border-radius:12px;padding:8px}.ah{display:flex;justify-content:space-between;color:#5f7673;font-size:.85rem}.ah em{background:var(--no);color:#fff;border-radius:8px;padding:1px 7px;font-style:normal;font-size:.7rem}.ai p{margin-top:4px;line-height:1.8;white-space:pre-wrap}.award{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#fff3c4,#ffe08a);border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:var(--sh)}.trophy{font-size:2.4rem;animation:bob 2s ease-in-out infinite}.award p{margin-top:2px}
@@ -354,6 +355,24 @@ const STAGES = [
  { from:13, icon:'⛰️', name:'متوسط', en:'Intermediate', desc:'تتحدث عن المدة والتجارب، وتستخدم الجمل الشرطية والمبني للمجهول، وتنقل كلام الآخرين.' },
  { from:17, icon:'🚀', name:'متوسط متقدم', en:'Upper-Intermediate', desc:'تربط أفكارك بجمل موصولة، وتكتب فقرات منظمة، وتفهم نصوصًا أطول.' },
  { from:21, icon:'👑', name:'متقدم', en:'Advanced', desc:'تعبّر بطلاقة ودقة عن أفكار معقدة. (المستوى الثالث قادم قريبًا)' }];
+const SKILLS = [['g','القواعد','📐'],['v','المفردات','🔤'],['l','الاستماع','🎧'],['w','الكتابة','✍️'],['r','القراءة','📖']];
+async function skillsScreen(){
+  let r; try{ r = await api('skills_report'); }catch(e){ alert('تعذر الاتصال، حاول مرة أخرى'); return; }
+  const rows = SKILLS.map(([k, n, ic]) => ({ k, n, ic, d:r.skills[k] })), have = rows.filter(x => x.d), st = stageNow().s;
+  const best = have.length > 1 ? have.reduce((a, b) => b.d.score > a.d.score ? b : a) : null, low = have.length > 1 ? have.reduce((a, b) => b.d.score < a.d.score ? b : a) : null;
+  const go = { g:srsStart, v:wordsScreen, l:listenStart, w:() => writeList(), r:home };
+  const tipTx = { g:'راجع أسئلتك في «مراجعتي اليومية» و«تمرين نقاط ضعفي».', v:'افتح «كلماتي» وجرّب اختبار الكلمات.', l:'جرّب «تمرين الاستماع» يوميًا لبضع دقائق.', w:'اكتب في «تمرين الكتابة» جملًا جديدة كل يوم.', r:'أعد قراءة نصوص الدروس واستمع إليها بصوت مسموع.' };
+  const dt = new Date().toLocaleDateString('ar-SA-u-ca-gregory', { day:'numeric', month:'long', year:'numeric' });
+  view(`${bar(0, 1)}<div class="scroll"><div class="prh"><h2>تقرير مهارات الطالب — English Buddy</h2><p>${esc(r.name || S.name || '')} · المرحلة: ${st.name} · ${dt}</p></div>
+  <h2 style="margin-top:6px">📊 تقرير مهاراتي</h2><p class="mut" style="text-align:right;margin:4px 0 8px">${r.done} درسًا منجزًا · المرحلة الحالية: ${st.icon} ${st.name}</p>
+  ${rows.map(x => `<div class="skr"><div class="sh"><b>${x.ic} ${x.n}</b><span class="sv en">${x.d ? x.d.score + '%' : '—'}</span></div><div class="skbar ${x.d && !x.d.live ? 'est' : ''}"><i style="width:${x.d ? x.d.score : 0}%"></i></div><small>${!x.d ? 'لم تبدأ هذه المهارة بعد' : x.d.live ? 'بحسب ' + x.d.n + ' محاولة' : 'تقدير مبدئي — تدرّب أكثر ليصبح أدق'}</small></div>`).join('')}
+  ${best ? `<div class="sknote">💪 <b>أقوى مهاراتك:</b> ${best.n}${low && low.k !== best.k ? `<br>🎯 <b>تحتاج تدريبًا:</b> ${low.n}. ${tipTx[low.k]}` : ''}</div>` : '<div class="sknote">ابدأ بالدروس والتمارين وسيظهر هنا مستواك في كل مهارة.</div>'}
+  <p class="mut noprint" style="line-height:1.8">النسب تقريبية تُحسب من إجاباتك داخل المنصة، وليست اختبارًا رسميًا.</p>
+  <div class="noprint" style="display:flex;gap:8px;margin-top:10px">${low && low.k !== 'r' ? '<button class="btn" id="skgo" style="flex:1">تدرّب على ' + low.n + '</button>' : ''}<button class="btn alt" id="skpr" style="flex:1">🖨️ طباعة للأهل</button></div></div>`);
+  $('#home').onclick = home;
+  if($('#skgo')) $('#skgo').onclick = () => go[low.k]();
+  $('#skpr').onclick = () => window.print();
+}
 const ulabel = u => (u > 10 ? 'الوحدة ' + (u - 10) + ' من المستوى الثاني' : 'الوحدة ' + u);
 function stageNow(){ const EX = S.exams || {}; let n = 0; while((EX[n + 1] || {}).passed) n++; let i = 0; STAGES.forEach((x, k) => { if(n >= x.from) i = k; }); return { n, i, s:STAGES[i] }; }
 function stagesScreen(){
@@ -453,6 +472,7 @@ function home(){
   const lvl2Open = !!(EX[10] || {}).passed, hasL2 = unitsAll.some(u => u > 10);
   const lvTabs = hasL2 ? `<div class="lvtabs"><button class="lvt ${lvView === 1 ? 'on' : ''}" data-lv="1"><b>المستوى الأول</b><small>★ ${lvStars(1)}</small></button><button class="lvt l2 ${lvView === 2 ? 'on' : ''}" data-lv="2"><b>🚀 المستوى الثاني</b><small>${lvl2Open ? '★ ' + lvStars(2) : '🔒 أنهِ المستوى الأول'}</small></button></div>` : '';
   const bst = badgeStats(), earnedNow = BADGES.map((b, i) => b[3](bst) ? i : -1).filter(i => i >= 0);
+  const skCard = Object.values(P).some(v => v >= 1) ? '<button class="card les" id="skbtn" style="background:#eaf4ff"><span class="ic">📊</span><span class="tx"><b>تقرير مهاراتي</b><small>قواعد، مفردات، استماع، كتابة، قراءة</small></span></button>' : '';
   const bdgCard = `<button class="card les" id="bdgbtn" style="background:#fff7e6"><span class="ic">🏅</span><span class="tx"><b>شاراتي</b><small>${earnedNow.length} من ${BADGES.length} شارة</small></span></button>`;
   const ch = S.challenge;
   const chHtml = ch ? (() => { const pct = Math.min(100, Math.round(100 * ch.progress / ch.target)), won = ch.progress >= ch.target, left = 7 - new Date(Date.now() + 3 * 3600 * 1000).getUTCDay(), un = { lessons: 'درسًا', xp: 'نقطة', words: 'كلمة' }[ch.metric] || '';
@@ -477,7 +497,7 @@ function home(){
     ? '<div class="card" style="text-align:center;padding:26px 18px;margin-top:12px"><div style="font-size:2.6rem">🔒</div><h3 style="margin:8px 0">المستوى الثاني ينتظرك</h3><p class="mut">أنهِ دروس المستوى الأول واجتز اختبار الوحدة 10 لتنتقل إلى مستوى جديد بألوان وخريطة جديدة.</p></div>'
     : (lvView === 2 ? '<div class="lvhero"><b>🚀 المستوى الثاني</b><p>أزمنة أوسع، وقراءة أطول، وكتابة بفقرات</p></div>' : '') + unitsAll.filter(u => lvView === 2 ? u > 10 : u <= 10).map(section).join('');
   view(`<div class="top"><div><small>مرحبًا</small><b>${esc(S.name || 'يا بطل')}</b><button class="stg" id="stg" type="button">${stg.icon} ${stg.name}</button></div><div style="display:flex;gap:8px"><div class="pill ${S.doneToday ? 'hot' : 'cold'}" aria-label="أيام متتالية">🔥 ${S.streak || 0}</div><div class="pill" aria-label="النجوم">⭐ ${lvStars(lvView)}</div></div></div>
-  <div class="scroll ${curI >= 0 ? 'hasr' : ''}">${awHtml}${chHtml}${wotdCard()}${srsCard}${lisCard}${wrtCard}${bdgCard}${annHtml}${plc}${installCard()}${stk}${cc}${cc2}${wkc}${lvTabs}${lvBody}<button class="btn alt" id="msgbtn" style="margin:18px 0">✉️ راسل المشرف</button></div>${resumeBar}`);
+  <div class="scroll ${curI >= 0 ? 'hasr' : ''}">${awHtml}${chHtml}${wotdCard()}${srsCard}${lisCard}${wrtCard}${skCard}${bdgCard}${annHtml}${plc}${installCard()}${stk}${cc}${cc2}${wkc}${lvTabs}${lvBody}<button class="btn alt" id="msgbtn" style="margin:18px 0">✉️ راسل المشرف</button></div>${resumeBar}`);
   const pending = (S.wotd && !S.wotdDone) || (ann[0] && ann[0].id !== seen) || (awOn && localStorage.getItem('eb_aw') !== S.award.week);
   if(ann[0]) localStorage.setItem('eb_ann', ann[0].id);
   if(awOn && localStorage.getItem('eb_aw') !== S.award.week){ localStorage.setItem('eb_aw', S.award.week); confetti(); }
@@ -498,6 +518,7 @@ function home(){
   if($('#lisbtn')) $('#lisbtn').onclick = listenStart;
   if($('#wrtbtn')) $('#wrtbtn').onclick = writeList;
   if($('#bdgbtn')) $('#bdgbtn').onclick = badgesScreen;
+  if($('#skbtn')) $('#skbtn').onclick = skillsScreen;
   if($('#stg')) $('#stg').onclick = stagesScreen;
   { const si = stageNow().i, prevS = localStorage.getItem('eb_stage'); if(prevS !== null && si > +prevS){ toast('🎓 ترقية! أصبحت في مرحلة «' + STAGES[si].name + '»'); confetti(); } localStorage.setItem('eb_stage', String(si)); }
   { let seenB = null; try { seenB = JSON.parse(localStorage.getItem('eb_bdg') || 'null'); } catch(e){}
