@@ -1125,6 +1125,8 @@ const FIREBASE_CONFIG = {
   messagingSenderId: '28532023353',
   appId: '1:28532023353:web:37e380f875a4482cf3ede8',
   supervisorEmailDomain: 'shahid-b3b9d.firebaseapp.com',
+  // Must match isSupervisor() in firestore.rules (the rules are what actually enforce access).
+  supervisorEmails: ['nawaf@shahid-b3b9d.firebaseapp.com'],
 };
 const FIREBASE_SDK_VERSION = '10.12.2';
 
@@ -1496,7 +1498,7 @@ class FirebaseStore {
       import(base + 'firebase-firestore.js'),
       import(base + 'firebase-auth.js'),
     ]);
-    const { supervisorEmailDomain, ...appConfig } = this.cfg;
+    const { supervisorEmailDomain, supervisorEmails, ...appConfig } = this.cfg;
     this.fs = fs;
     this.authMod = authMod;
     this.app = appMod.initializeApp(appConfig);
@@ -1565,8 +1567,7 @@ class FirebaseStore {
       const user = String(email || '').trim();
       const fullEmail = user.includes('@') ? user : `${user.toLowerCase()}@${this.cfg.supervisorEmailDomain}`;
       const cred = await authMod.signInWithEmailAndPassword(auth, fullEmail, password);
-      const adminDoc = await fs.getDoc(fs.doc(db, 'admins', cred.user.uid));
-      if (!adminDoc.exists()) { await authMod.signOut(auth); throw new RegistrationError('UNAUTHORIZED'); }
+      if (!(await this._hasSupervisorRole(cred.user))) { await authMod.signOut(auth); throw new RegistrationError('UNAUTHORIZED'); }
     } catch (e) {
       if (e instanceof RegistrationError) throw e;
       const c = (e && e.code) || '';
@@ -1581,8 +1582,11 @@ class FirebaseStore {
     if (!this.ready) return false;
     await this.authReady;
     const u = this.auth.currentUser;
-    if (!u) return false;
-    try { return (await this.fs.getDoc(this.fs.doc(this.db, 'admins', u.uid))).exists(); } catch (_) { return false; }
+    return u ? this._hasSupervisorRole(u) : false;
+  }
+  async _hasSupervisorRole(user) {
+    if ((this.cfg.supervisorEmails || []).includes(String(user.email || '').toLowerCase())) return true;
+    try { return (await this.fs.getDoc(this.fs.doc(this.db, 'admins', user.uid))).exists(); } catch (_) { return false; }
   }
 
   /** Is meta/allocation present (registration enabled on the backend)? */
