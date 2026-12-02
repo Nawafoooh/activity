@@ -886,8 +886,8 @@ dialog.modal::backdrop { background: rgba(6, 43, 33, .55); }
         <p class="lead">لوحة متابعة طلبات النقل المدرسي، مخصصة لإدارة المدرسة.</p>
         <form id="loginForm" novalidate>
           <div class="field" id="emailField" hidden>
-            <label class="field__label" for="supEmail">البريد الإلكتروني</label>
-            <input class="input input--tel" id="supEmail" name="email" type="email" autocomplete="username" inputmode="email" spellcheck="false">
+            <label class="field__label" for="supEmail">اسم المستخدم</label>
+            <input class="input input--tel" id="supEmail" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false">
           </div>
           <div class="field">
             <label class="field__label" for="password">كلمة المرور</label>
@@ -959,6 +959,11 @@ dialog.modal::backdrop { background: rgba(6, 43, 33, .55); }
         <div><dt>الموعد النهائي</dt><dd id="dashDeadline"></dd></div>
         <div><dt>الوقت المتبقي</dt><dd id="dashRemainingTime" class="num"></dd></div>
       </dl>
+
+      <div class="promote-callout" id="setupCallout" hidden>
+        <p><strong>التسجيل غير مفعّل بعد.</strong> صفحة التسجيل مغلقة أمام أولياء الأمور حتى تفعّله. يُنشئ التفعيل عدّاد المقاعد (44 مقعداً) وموعد الإغلاق: <span id="setupDeadline"></span>.</p>
+        <button class="btn btn--primary btn--sm" type="button" id="setupBtn">تفعيل التسجيل</button>
+      </div>
 
       <div class="promote-callout" id="promoteCallout" hidden>
         <p id="promoteText"></p>
@@ -1107,7 +1112,8 @@ const CONFIG = Object.freeze({
    Set to `null` to return to the local development mode.
    Firebase web API keys are public identifiers by design; access to data is
    controlled by the Firestore Security Rules (firestore.rules), not by this key.
-   `supervisorEmail` (optional) pre-fills the supervisor login email field.
+   Supervisor logs in with a username (e.g. "Nawaf"); it is mapped to the
+   Firebase Auth email  <username>@<supervisorEmailDomain>.
    Analytics is intentionally NOT loaded: this page collects minors' data and
    no analytics consent has been arranged.
    ------------------------------------------------------------------------ */
@@ -1118,7 +1124,7 @@ const FIREBASE_CONFIG = {
   storageBucket: 'shahid-b3b9d.firebasestorage.app',
   messagingSenderId: '28532023353',
   appId: '1:28532023353:web:37e380f875a4482cf3ede8',
-  supervisorEmail: '',
+  supervisorEmailDomain: 'shahid-b3b9d.firebaseapp.com',
 };
 const FIREBASE_SDK_VERSION = '10.12.2';
 
@@ -1339,6 +1345,7 @@ class LocalDevStore {
   }
 
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  async isInitialized() { return true; }
 
   /** PUBLIC: aggregated counts only, never records. */
   async getPublicStats() {
@@ -1489,7 +1496,7 @@ class FirebaseStore {
       import(base + 'firebase-firestore.js'),
       import(base + 'firebase-auth.js'),
     ]);
-    const { supervisorEmail, ...appConfig } = this.cfg;
+    const { supervisorEmailDomain, ...appConfig } = this.cfg;
     this.fs = fs;
     this.authMod = authMod;
     this.app = appMod.initializeApp(appConfig);
@@ -1555,7 +1562,9 @@ class FirebaseStore {
   async signIn({ email, password }) {
     const { authMod, auth, fs, db } = this;
     try {
-      const cred = await authMod.signInWithEmailAndPassword(auth, String(email || '').trim(), password);
+      const user = String(email || '').trim();
+      const fullEmail = user.includes('@') ? user : `${user.toLowerCase()}@${this.cfg.supervisorEmailDomain}`;
+      const cred = await authMod.signInWithEmailAndPassword(auth, fullEmail, password);
       const adminDoc = await fs.getDoc(fs.doc(db, 'admins', cred.user.uid));
       if (!adminDoc.exists()) { await authMod.signOut(auth); throw new RegistrationError('UNAUTHORIZED'); }
     } catch (e) {
@@ -1574,6 +1583,24 @@ class FirebaseStore {
     const u = this.auth.currentUser;
     if (!u) return false;
     try { return (await this.fs.getDoc(this.fs.doc(this.db, 'admins', u.uid))).exists(); } catch (_) { return false; }
+  }
+
+  /** Is meta/allocation present (registration enabled on the backend)? */
+  async isInitialized() {
+    return (await this.fs.getDoc(this.metaRef)).exists();
+  }
+
+  /** One-time setup by the supervisor: create meta/allocation with the configured deadline. */
+  async initializeRegistration() {
+    const { fs, db, metaRef } = this;
+    await fs.runTransaction(db, async tx => {
+      const snap = await tx.get(metaRef);
+      if (snap.exists()) throw new RegistrationError('ALREADY_INITIALIZED');
+      tx.set(metaRef, {
+        confirmed: 0, waitlist: 0, cancelled: 0, nextSeq: 1,
+        deadline: fs.Timestamp.fromDate(new Date(CONFIG.DEADLINE_ISO)),
+      });
+    });
   }
 
   async listRegistrations() {
@@ -1990,7 +2017,7 @@ const Auth = {
     }
     const emailEl = $('#supEmail');
     const needEmail = App.store.mode === 'firebase';
-    if (needEmail && !emailEl.value.trim()) { err.textContent = 'أدخل البريد الإلكتروني للمشرف.'; emailEl.focus(); return; }
+    if (needEmail && !emailEl.value.trim()) { err.textContent = 'أدخل اسم المستخدم.'; emailEl.focus(); return; }
     if (!pw.value) { err.textContent = 'أدخل كلمة المرور.'; pw.setAttribute('aria-invalid', 'true'); pw.focus(); return; }
     const btn = $('#loginBtn');
     setBusy(btn, true, 'جارٍ التحقق…');
@@ -2010,7 +2037,7 @@ const Auth = {
           this.attempts = 0;
           err.textContent = 'محاولات كثيرة غير صحيحة. أُوقف الدخول مؤقتاً لمدة دقيقة.';
         } else {
-          err.textContent = e.code === 'UNAUTHORIZED' ? 'هذا الحساب لا يملك صلاحية المشرف.' : needEmail ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'كلمة المرور غير صحيحة.';
+          err.textContent = e.code === 'UNAUTHORIZED' ? 'هذا الحساب لا يملك صلاحية المشرف.' : needEmail ? 'اسم المستخدم أو كلمة المرور غير صحيحة.' : 'كلمة المرور غير صحيحة.';
         }
       } else if (e.code === 'AUTH_NOT_CONFIGURED') {
         err.textContent = 'تسجيل دخول المشرف غير مفعّل بعد في Firebase Authentication.';
@@ -2067,6 +2094,19 @@ const Dashboard = {
 
     $('#refreshBtn').addEventListener('click', async () => { await this.load(); Toast.show('حُدّثت البيانات.'); });
     $('#exportBtn').addEventListener('click', () => this.exportCsv());
+    $('#setupBtn').addEventListener('click', async () => {
+      const ok = await confirmAction({ title: 'تفعيل التسجيل؟', text: `ستُفتح صفحة التسجيل لأولياء الأمور فوراً، بعدد ${CONFIG.CAPACITY} مقعداً، ويُغلق التسجيل في ${Format.deadline(new Date(CONFIG.DEADLINE_ISO))}.`, okLabel: 'تفعيل التسجيل' });
+      if (!ok) return;
+      try {
+        await App.store.initializeRegistration();
+        Toast.show('فُعّل التسجيل. صفحة التسجيل متاحة الآن لأولياء الأمور.');
+      } catch (e) {
+        console.error(e);
+        Toast.show(e.code === 'ALREADY_INITIALIZED' ? 'التسجيل مفعّل مسبقاً.' : 'تعذّر التفعيل. تأكد من نشر قواعد الأمان المحدّثة.', { error: true });
+      }
+      await refreshPublicStats();
+      await this.load();
+    });
     $('#promoteHeadBtn').addEventListener('click', () => { const h = this.summary.waitlistHead; if (h) this.changeStatus(h.id, STATUS.CONFIRMED); });
     $('#recordsBody').addEventListener('click', e => {
       const b = e.target.closest('button[data-action]');
@@ -2086,6 +2126,9 @@ const Dashboard = {
 
   async load() {
     try {
+      const initialized = await App.store.isInitialized().catch(() => true);
+      $('#setupCallout').hidden = initialized;
+      $('#setupDeadline').textContent = Format.deadline(new Date(CONFIG.DEADLINE_ISO));
       this.records = await App.store.listRegistrations();
       this.loaded = true;
     } catch (e) {
@@ -2330,7 +2373,6 @@ async function boot() {
   $('#securityNote').hidden = !dev;
   $('#devTools').hidden = !dev;
   $('#emailField').hidden = dev;
-  if (!dev && FIREBASE_CONFIG.supervisorEmail) $('#supEmail').value = FIREBASE_CONFIG.supervisorEmail;
 
   RegistrationForm.init();
   Auth.init();
@@ -2355,3 +2397,4 @@ boot();
 </script>
 </body>
 </html>
+
