@@ -2,9 +2,9 @@ import { css } from "@emotion/react";
 import { useEffect, useState } from "react";
 import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from "firebase/firestore";
-import { Plus, X } from "lucide-react";
+import { ExternalLink, Plus, Trash2, X } from "lucide-react";
 import { db } from "../lib/firebase";
-import { announceWinners, errorMessage, saveCompetition, type CompetitionInput } from "../lib/api";
+import { announceWinners, deleteCompetition, errorMessage, saveCompetition, type CompetitionInput } from "../lib/api";
 import { fmtHijriShort, fmtRelative } from "../lib/format";
 import { Button, Chip, EmptyState, ErrorState, Field, inputCss, Skeleton, useToast } from "../components/ui";
 import { competitionPhase } from "../components/CompetitionEntry";
@@ -104,9 +104,20 @@ function Editor() {
   }
   const locked = (post?.competition?.entriesCount ?? 0) > 0;
 
+  async function remove() {
+    if (!post) return;
+    const n = post.competition?.entriesCount ?? 0;
+    if (!confirm(`حذف "${post.title}" نهائياً${n ? ` مع ${n} مشاركة` : ""}؟ لا يمكن التراجع.`)) return;
+    setErr(null); setBusy(true);
+    try { await deleteCompetition(post); toast("حُذفت المسابقة."); nav("/admin/competitions", { replace: true }); }
+    catch (e) { setErr(errorMessage(e)); setBusy(false); }
+  }
+
   return (
     <div css={css`max-width:760px;display:grid;gap:18px;`}>
-      <AdminTitle title={id ? "إدارة المسابقة" : "مسابقة جديدة"} sub={locked ? "بدأت المشاركات: لا يمكن تعديل السؤال والخيارات." : undefined} />
+      <AdminTitle title={id ? "إدارة المسابقة" : "مسابقة جديدة"}
+        sub={locked ? "بدأت المشاركات، فالسؤال والخيارات مقفلة حتى تبقى المنافسة عادلة. العنوان والتفاصيل والمواعيد قابلة للتعديل، ولتغيير السؤال احذف المسابقة وأنشئ غيرها." : undefined}
+        action={post ? <Link to={`/competitions/${post.id}`}><Button variant="secondary" size="sm"><ExternalLink size={15} /> عرض في المنصة</Button></Link> : undefined} />
       <div css={css`display:flex;gap:8px;flex-wrap:wrap;`}>
         {([["quiz", "سؤال بإجابة صحيحة"], ["poll", "تصويت"], ["challenge", "تحدٍ بإجابة مكتوبة"]] as const).map(([k, l]) => <Chip key={k} active={kind === k} onClick={() => !locked && setKind(k)}>{l}</Chip>)}
       </div>
@@ -142,7 +153,10 @@ function Editor() {
         <Toggle checked={featured} onChange={setFeatured} label="تثبيت في أبرز الأخبار" />
       </div>
       {err && <ErrorState message={err} />}
-      <Button size="lg" onClick={save} loading={busy}>{id ? "حفظ" : "نشر المسابقة"}</Button>
+      <div css={css`display:flex;gap:10px;flex-wrap:wrap;align-items:center;`}>
+        <Button size="lg" onClick={save} loading={busy}>{id ? "حفظ التعديلات" : "نشر المسابقة"}</Button>
+        {post && <Button size="lg" variant="danger" onClick={remove} disabled={busy}><Trash2 size={17} /> حذف المسابقة</Button>}
+      </div>
       {post && <Entries post={post} />}
     </div>
   );

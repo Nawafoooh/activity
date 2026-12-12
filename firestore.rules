@@ -313,8 +313,10 @@ service cloud.firestore {
       }
       // إعلان نتائج المسابقة
       function announce() {
-        return resource.data.type == 'competition' && can('competition.manage') && audited()
+        // الفحوص الرخيصة أولاً: التعديل التحريري العادي يخرج هنا قبل أي قراءة صلاحيات
+        return resource.data.type == 'competition'
           && changed().hasOnly(['competition','updatedAt','auditRef'])
+          && can('competition.manage') && audited()
           && d().competition.diff(resource.data.competition).affectedKeys().hasOnly(['winners','announced','revealedAnswer'])
           && d().competition.winners is list && d().competition.winners.size() <= 10
           && request.time > resource.data.competition.endsAt;
@@ -333,10 +335,10 @@ service cloud.firestore {
         && d().createdAt == request.time && d().updatedAt == request.time
         && (d().type != 'competition' || (d().competition.entriesCount == 0 && d().competition.winners == [] && d().competition.announced == false));
 
-      allow update: if (liveForMember() && (likeChange() || viewChange() || commentChange() || entryChange()))
-        || publishDue()
-        || announce()
-        || (
+      // التعديل التحريري يضبط updatedAt دائماً، والتفاعلات (إعجاب، مشاهدة، تعليق، مشاركة) لا تلمسه أبداً.
+      // الفصل بينهما أولاً يبقي التقييم تحت حد Firestore (1000 تعبير) لغير الإدارة العليا.
+      function editorUpdate() {
+        return (
           (
             // صاحب المنشور يعدل ما لم يُنشر أو ما يملك صلاحية نشره
             (isAuthor(resource.data) && mayCreateType(resource.data) && statusAllowed(d()))
@@ -349,8 +351,14 @@ service cloud.firestore {
           && competitionEditOk()
           && d().updatedAt == request.time
         );
+      }
+      allow update: if changed().hasAny(['updatedAt'])
+        ? (announce() || editorUpdate())
+        : ((liveForMember() && (likeChange() || viewChange() || commentChange() || entryChange())) || publishDue());
 
-      allow delete: if can('post.manage_all') || (isAuthor(resource.data) && resource.data.status in ['draft','pending','rejected']);
+      allow delete: if can('post.manage_all')
+        || (resource.data.type == 'competition' && can('competition.manage'))
+        || (isAuthor(resource.data) && resource.data.status in ['draft','pending','rejected']);
     }
 
     // ---------- قائمة النشر المجدول (معرّف + موعد فقط) ----------
@@ -499,7 +507,9 @@ service cloud.firestore {
         && answerOk(get(path('posts', d().postId)).data.competition)
         && getAfter(path('posts', d().postId)).data.competition.entriesCount
              == get(path('posts', d().postId)).data.competition.entriesCount + 1;
-      allow update, delete: if false;
+      allow update: if false;
+      // تنظيف مشاركات مسابقة حُذفت فقط، حتى لا يختل عداد مسابقة قائمة
+      allow delete: if can('competition.manage') && !exists(path('posts', resource.data.postId));
     }
 
     // ---------- لوحة التميز والشارات ----------

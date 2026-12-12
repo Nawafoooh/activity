@@ -9,6 +9,7 @@ import { useRecordView } from "../lib/views";
 import { Avatar } from "../components/Avatar";
 import { Img } from "../components/MediaView";
 import { LikeButton, Views, ShareButton, ReportButton } from "../components/Actions";
+import { ManageLink } from "../components/ManageLink";
 import { Comments } from "../components/Comments";
 import { Protected } from "../components/Protected";
 import { EmptyState, Skeleton } from "../components/ui";
@@ -53,7 +54,7 @@ export default function Article() {
           </div>
         </Protected>
         <footer css={css`display:flex;align-items:center;margin:32px -8px 0;padding-top:8px;border-top:1px solid ${color.line};`}>
-          <LikeButton post={post} /><Views post={post} /><span css={css`flex:1`} /><ReportButton targetType="post" targetId={post.id} postId={post.id} excerpt={post.title || post.body} /><ShareButton post={post} />
+          <LikeButton post={post} /><Views post={post} /><span css={css`flex:1`} /><ManageLink post={post} /><ReportButton targetType="post" targetId={post.id} postId={post.id} excerpt={post.title || post.body} /><ShareButton post={post} />
         </footer>
         <section id="comments" css={css`margin-top:24px;`}>
           <h2 css={css`font-size:1.1rem;margin-bottom:14px;`}>وش رأيك في المقال؟</h2>

@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { collection, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp, startAfter, where, type DocumentSnapshot } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/auth";
-import { auditedBatch, errorMessage } from "../lib/api";
+import { auditedBatch, deleteCompetition, errorMessage } from "../lib/api";
 import { Img } from "../components/MediaView";
 import { TYPE_LABEL } from "../lib/roles";
 import { fmtHijriShort, fmtRelative, fmtTime } from "../lib/format";
@@ -62,7 +62,7 @@ export default function ContentList() {
   }
   async function remove(p: Post) {
     if (!confirm(`حذف "${p.title || "المنشور"}" نهائياً؟`)) return;
-    try { await deleteDoc(doc(db, "posts", p.id)); setItems((xs) => xs.filter((x) => x.id !== p.id)); toast("حُذف المنشور."); }
+    try { await (p.type === "competition" ? deleteCompetition(p) : deleteDoc(doc(db, "posts", p.id))); setItems((xs) => xs.filter((x) => x.id !== p.id)); toast("حُذف المنشور."); }
     catch (e) { toast(errorMessage(e), "error"); }
   }
 
@@ -77,7 +77,7 @@ export default function ContentList() {
       <div css={css`display:grid;gap:10px;`}>
         {items.map((p) => {
           const mine = p.authorId === user!.uid;
-          const editable = can("post.manage_all") || (mine && p.type !== "competition");
+          const editable = p.type === "competition" ? can("competition.manage") : can("post.manage_all") || mine;
           return (
             <article key={p.id} css={[panel, css`display:grid;gap:10px;padding:14px 16px;`]}>
               <div css={css`display:flex;gap:10px;align-items:flex-start;`}>
@@ -99,7 +99,7 @@ export default function ContentList() {
                 {editable && <Link to={p.type === "competition" ? `/admin/competitions/${p.id}` : `/admin/edit/${p.id}`}><Button size="sm" variant="secondary">تعديل</Button></Link>}
                 {can("post.publish") && p.status === "published" && <Button size="sm" variant="ghost" onClick={() => setStatus(p, "archived")}>أرشفة</Button>}
                 {can("post.publish") && p.status === "archived" && <Button size="sm" variant="ghost" onClick={() => setStatus(p, "published")}>إعادة النشر</Button>}
-                {(can("post.manage_all") || (mine && ["draft", "pending", "rejected"].includes(p.status))) && <Button size="sm" variant="ghost" onClick={() => remove(p)}>حذف</Button>}
+                {(can("post.manage_all") || (p.type === "competition" && can("competition.manage")) || (mine && ["draft", "pending", "rejected"].includes(p.status))) && <Button size="sm" variant="ghost" onClick={() => remove(p)}>حذف</Button>}
               </div>
             </article>
           );

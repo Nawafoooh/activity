@@ -229,6 +229,15 @@ describe("المنشورات", () => {
     await assertFails(setDoc(doc(as("t1"), "posts/n1"), post("t1", { counts: { likes: 99, comments: 0, views: 0 } })));
     await assertFails(setDoc(doc(as("stu"), "posts/n1"), post("stu")));
   });
+  it("المعلم يعدّل منشوره المعلّق بمحتوى كامل، ولا يعدّل منشور غيره", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), "posts/tdraft"), post("t1", { type: "article", blocks: [{ t: "p", text: "أ" }] }));
+    });
+    const blocks = Array.from({ length: 60 }, (_, i) => ({ t: "p", text: `فقرة ${i}` }));
+    await assertSucceeds(updateDoc(doc(as("t1"), "posts/tdraft"), { title: "مقال معدّل", body: "نص طويل", blocks, excerpt: "ملخص", readMinutes: 3, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(as("t1"), "posts/tdraft"), { status: "published", updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(as("stu"), "posts/tdraft"), { title: "عبث", updatedAt: serverTimestamp() }));
+  });
   it("الاعتماد يتطلب سجل تدقيق", async () => {
     await assertFails(updateDoc(doc(as("lead"), "posts/pend"), { status: "published", updatedAt: serverTimestamp() }));
     const db = as("lead");
@@ -368,6 +377,31 @@ describe("المسابقات", () => {
   it("المعلم لا ينشئ مسابقة ورائد النشاط ينشئها", async () => {
     await assertFails(setDoc(doc(as("t1"), "posts/c9"), post("t1", { type: "competition", status: "published", competition: comp() })));
     await assertSucceeds(setDoc(doc(as("lead"), "posts/c9"), post("lead", { type: "competition", status: "published", competition: comp() })));
+  });
+  it("مدير المسابقات يعدّل عنوان مسابقته ومواعيدها قبل المشاركات وبعدها، ولا يغيّر الخيارات بعدها", async () => {
+    const edit = (uid: string, over: Record<string, unknown> = {}) => {
+      const db = as(uid);
+      return updateDoc(doc(db, "posts/quiz"), { title: "عنوان جديد", updatedAt: serverTimestamp(), "competition.endsAt": later(7200), ...over });
+    };
+    await assertSucceeds(edit("lead"));
+    await assertFails(edit("t1"));
+    await assertSucceeds(enter("stu", "quiz", "o1"));
+    await assertSucceeds(edit("lead", { title: "بعد المشاركات" }));
+    await assertFails(edit("lead", { "competition.options": [{ id: "o1", label: "مكة" }, { id: "o2", label: "جدة" }] }));
+  });
+  it("مدير المسابقات يحذف المسابقة ثم مشاركاتها، والمعلم والطالب لا يحذفان", async () => {
+    await assertSucceeds(enter("stu", "quiz", "o1"));
+    await assertFails(deleteDoc(doc(as("t1"), "posts/quiz")));
+    await assertFails(deleteDoc(doc(as("stu"), "posts/quiz")));
+    // لا تُحذف مشاركة من مسابقة قائمة (حتى لا يختل العداد)
+    await assertFails(deleteDoc(doc(as("lead"), "competition_entries/quiz_stu")));
+    await assertFails(deleteDoc(doc(as("stu"), "competition_entries/quiz_stu")));
+    const db = as("lead");
+    const b = writeBatch(db);
+    b.delete(doc(db, "posts/quiz")); b.delete(doc(db, "competitions/quiz"));
+    await assertSucceeds(b.commit());
+    await assertFails(deleteDoc(doc(as("stu"), "competition_entries/quiz_stu")));
+    await assertSucceeds(deleteDoc(doc(as("lead"), "competition_entries/quiz_stu")));
   });
 });
 

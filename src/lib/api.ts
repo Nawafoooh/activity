@@ -420,6 +420,24 @@ export async function saveCompetition(d: CompetitionInput): Promise<{ postId: st
   return { postId: ref.id };
 }
 
+/**
+ * حذف مسابقة: المنشور ومفتاح إجابتها في دفعة واحدة مع سجل تدقيق، ثم مشاركاتها.
+ * القواعد لا تسمح بحذف المشاركات إلا بعد زوال المنشور، فلا يختل عداد مسابقة قائمة.
+ */
+export async function deleteCompetition(post: Post) {
+  const { uid } = await me();
+  const { b } = auditedBatch(uid, "competition.delete", `posts/${post.id}`, { title: post.title, entries: post.competition?.entriesCount ?? 0 });
+  b.delete(doc(db, "posts", post.id));
+  b.delete(doc(db, "competitions", post.id));
+  await b.commit();
+  const entries = await getDocs(query(collection(db, "competition_entries"), where("postId", "==", post.id)));
+  for (let k = 0; k < entries.docs.length; k += 400) {
+    const eb = writeBatch(db);
+    entries.docs.slice(k, k + 400).forEach((d) => eb.delete(d.ref));
+    await eb.commit();
+  }
+}
+
 export async function submitCompetitionEntry(post: Post, answer: string) {
   const { uid, p } = await me();
   const c = post.competition ?? fail("المسابقة غير متاحة.");

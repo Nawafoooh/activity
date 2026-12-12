@@ -10,6 +10,7 @@ import { CompetitionEntry } from "../components/CompetitionEntry";
 import { MediaView } from "../components/MediaView";
 import { Comments } from "../components/Comments";
 import { ShareButton } from "../components/Actions";
+import { ManageLink } from "../components/ManageLink";
 import { Chip, EmptyState, PostSkeleton } from "../components/ui";
 import { COMP_KIND, COMP_TOPIC } from "./Competitions";
 import { color, radius } from "../theme/tokens";
@@ -27,7 +28,7 @@ export default function CompetitionPage() {
       <Link to="/competitions" css={css`display:inline-flex;gap:6px;align-items:center;color:${color.muted};font-weight:600;font-size:.9rem;margin-bottom:14px;`}><ArrowRight size={16} /> المسابقات</Link>
       <article css={css`background:#fff;border:1px solid ${color.line};border-radius:${radius.lg};padding:20px;display:grid;gap:16px;@media(min-width:720px){padding:28px;}`}>
         <div css={css`display:flex;gap:8px;align-items:center;`}>
-          <Chip tone="date">{COMP_TOPIC[c.topic]}</Chip><Chip>{COMP_KIND[c.kind]}</Chip><span css={css`flex:1`} /><ShareButton post={post} />
+          <Chip tone="date">{COMP_TOPIC[c.topic]}</Chip><Chip>{COMP_KIND[c.kind]}</Chip><span css={css`flex:1`} /><ManageLink post={post} /><ShareButton post={post} />
         </div>
         <h1 css={css`font-size:clamp(1.4rem,5vw,1.9rem);line-height:1.4;`}>{post.title}</h1>
         {post.body && <p css={css`white-space:pre-line;color:${color.inkSoft};`}>{post.body}</p>}
