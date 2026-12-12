@@ -1,0 +1,38 @@
+/**
+ * إنشاء أول حساب "مدير نظام" في مشروع Firebase الحقيقي + الإعدادات الافتراضية.
+ * يُشغَّل مرة واحدة من جهاز المشرف التقني فقط، بمفتاح خدمة لا يُرفع إلى GitHub أبداً.
+ *
+ *   GOOGLE_APPLICATION_CREDENTIALS=./service-account.json \
+ *     node scripts/bootstrap-admin.mjs you@school.edu.sa "الاسم"
+ */
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(path.join(__dirname, "../functions/package.json"));
+const { initializeApp, applicationDefault } = require("firebase-admin/app");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
+
+const [email, name] = process.argv.slice(2);
+if (!email || !name) { console.error('الاستخدام: node scripts/bootstrap-admin.mjs <email> "<الاسم>"'); process.exit(1); }
+if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) { console.error("اضبط GOOGLE_APPLICATION_CREDENTIALS على مسار مفتاح الخدمة."); process.exit(1); }
+
+initializeApp({ credential: applicationDefault() });
+const db = getFirestore(), auth = getAuth();
+
+let user;
+try { user = await auth.getUserByEmail(email); } catch { user = await auth.createUser({ email, displayName: name }); }
+await auth.setCustomUserClaims(user.uid, { role: "sysadmin" });
+await db.doc(`users/${user.uid}`).set({ displayName: name, role: "sysadmin", title: "مدير النظام", avatar: "", bio: "", badges: [], status: "active", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+
+const ensure = async (p, data) => { const r = db.doc(p); if (!(await r.get()).exists) await r.set(data); };
+await ensure("school_settings/general", { schoolName: "متوسطة المنذر بن عمرو الأنصاري", preModeration: true, requireGuardianConsent: true, staffCommentsAutoApprove: true, protectSensitive: true, blurOnHidden: true });
+await ensure("school_settings/permissions", { roles: { student: [], teacher: ["post.create"], activity_lead: ["post.create", "post.publish", "comment.moderate", "competition.manage", "achievements.manage", "categories.manage"] } });
+await ensure("school_settings/moderation", { blockedWords: [] });
+await db.collection("audit_logs").add({ actorUid: null, action: "bootstrap.sysadmin", target: `users/${user.uid}`, details: { email }, at: FieldValue.serverTimestamp() });
+
+console.log("✔ مدير النظام جاهز:", email);
+console.log("رابط تعيين كلمة المرور:", await auth.generatePasswordResetLink(email));
+process.exit(0);
