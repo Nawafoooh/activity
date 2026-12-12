@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const require = createRequire(path.join(__dirname, "../functions/package.json"));
+const require = createRequire(path.join(__dirname, "../package.json"));
 const { initializeApp, applicationDefault } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
@@ -26,7 +26,6 @@ const db = getFirestore(), auth = getAuth();
 
 let user;
 try { user = await auth.getUserByEmail(email); } catch { user = await auth.createUser({ email, displayName: name }); }
-await auth.setCustomUserClaims(user.uid, { role: "sysadmin" });
 await db.doc(`users/${user.uid}`).set({ displayName: name, role: "sysadmin", title: "مدير النظام", avatar: "", bio: "", badges: [], status: "active", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
 
 const ensure = async (p, data) => { const r = db.doc(p); if (!(await r.get()).exists) await r.set(data); };

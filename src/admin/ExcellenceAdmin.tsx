@@ -39,7 +39,7 @@ export default function ExcellenceAdmin() {
     const t = search.trim();
     if (t.length < 2) { setResults([]); return; }
     const h = setTimeout(() => getDocs(query(collection(db, "users"), where("role", "==", "student"), orderBy("displayName"), where("displayName", ">=", t), where("displayName", "<=", t + ""), limit(8)))
-      .then((s) => setResults(s.docs.map((d) => ({ uid: d.id, ...(d.data() as UserProfile) })))).catch(() => setResults([])), 250);
+      .then((s) => setResults(s.docs.map((d) => ({ uid: d.id, ...(d.data() as UserProfile) })).filter((u) => u.status === "active"))).catch(() => setResults([])), 250);
     return () => clearTimeout(h);
   }, [search]);
 
@@ -51,7 +51,7 @@ export default function ExcellenceAdmin() {
     try {
       await addDoc(collection(db, "achievements"), {
         kind, title: title.trim(), description: description.trim(), criteria, visibility,
-        studentUid: student?.uid ?? null, studentName: student?.displayName ?? null,
+        studentUid: student?.uid ?? null, studentId: student?.studentId ?? null, studentName: student?.displayName ?? null,
         className: kind === "class_of_week" ? className : student ? classLabel(student.grade, student.section) : null,
         weekOf: fmtHijri(new Date()), awardedBy: user!.uid, createdAt: serverTimestamp(),
       });

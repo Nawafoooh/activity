@@ -4,7 +4,7 @@ import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { Plus, X } from "lucide-react";
 import { db } from "../lib/firebase";
-import { api, errorMessage } from "../lib/api";
+import { announceWinners, errorMessage, saveCompetition, type CompetitionInput } from "../lib/api";
 import { fmtHijriShort, fmtRelative } from "../lib/format";
 import { Button, Chip, EmptyState, ErrorState, Field, inputCss, Skeleton, useToast } from "../components/ui";
 import { competitionPhase } from "../components/CompetitionEntry";
@@ -91,8 +91,8 @@ function Editor() {
   async function save() {
     setErr(null); setBusy(true);
     try {
-      const r = await api.saveCompetition({
-        postId: id, kind, topic, title, question, body, visibility, allowComments, featured,
+      const r = await saveCompetition({
+        postId: id, kind, topic: topic as CompetitionInput["topic"], title, question, body, visibility, allowComments, featured,
         options: kind === "challenge" ? [] : options.map((o) => o.trim()).filter(Boolean),
         answerIndex: kind === "quiz" ? answer : undefined,
         startsAt: new Date(startsAt).getTime(), endsAt: new Date(endsAt).getTime(),
@@ -148,7 +148,7 @@ function Editor() {
   );
 }
 
-interface Entry { id: string; uid: string; name: string; className: string | null; answer: string; correct: boolean | null; role: string; createdAt: import("firebase/firestore").Timestamp }
+interface Entry { id: string; uid: string; name: string; className: string | null; answer: string; role: string; createdAt: import("firebase/firestore").Timestamp }
 
 function Entries({ post }: { post: Post }) {
   const toast = useToast();
@@ -157,9 +157,11 @@ function Entries({ post }: { post: Post }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [count, setCount] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [key, setKey] = useState<string | null>(null);
   useEffect(() => {
     getDocs(query(collection(db, "competition_entries"), where("postId", "==", post.id), orderBy("createdAt", "asc"), limit(500)))
       .then((s) => setEntries(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Entry))).catch(() => setEntries([]));
+    getDoc(doc(db, "competitions", post.id)).then((k) => setKey((k.data()?.answerKey as string) ?? null)).catch(() => {});
   }, [post.id]);
   const ended = competitionPhase(post) === "ended";
   const label = (a: string) => c.options.find((o) => o.id === a)?.label ?? a;
@@ -167,7 +169,7 @@ function Entries({ post }: { post: Post }) {
   async function announce(mode: "draw" | "manual") {
     setBusy(true);
     try {
-      const r = await api.announceWinners({ postId: post.id, mode, count, uids: mode === "manual" ? picked : undefined });
+      const r = await announceWinners(post, mode, { count, uids: mode === "manual" ? picked : undefined });
       toast(r.winners.length ? `أُعلن الفائزون: ${r.winners.map((w) => w.name).join("، ")}` : "لا توجد إجابات صحيحة للسحب.");
     } catch (e) { toast(errorMessage(e), "error"); }
     finally { setBusy(false); }
@@ -201,7 +203,7 @@ function Entries({ post }: { post: Post }) {
                   <td>{e.name}{e.role !== "student" && <span css={css`color:${color.muted};font-size:.75rem;`}> (منسوب)</span>}</td>
                   <td>{e.className ?? "—"}</td>
                   <td css={css`max-width:320px;white-space:pre-wrap;`}>{c.kind === "challenge" ? e.answer : label(e.answer)}</td>
-                  {c.kind === "quiz" && <td>{e.correct ? "✓" : "✗"}</td>}
+                  {c.kind === "quiz" && <td>{e.answer === key ? "صحيحة" : "خاطئة"}</td>}
                   <td css={css`white-space:nowrap;color:${color.muted};`}>{fmtRelative(e.createdAt)}</td>
                 </tr>
               ))}

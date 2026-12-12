@@ -30,7 +30,10 @@ export function Shell() {
   const immersive = pathname.startsWith("/shorts");
   const [more, setMore] = useState(false);
   const online = useOnline();
+  const { isMember } = useAuth();
   useEffect(() => { setMore(false); if (!location.hash) window.scrollTo(0, 0); }, [pathname]);
+  // نشر ما حان موعده من المنشورات المجدولة (لا خادم على الخطة المجانية)
+  useEffect(() => { if (isMember) void import("../lib/api").then((m) => m.publishDueScheduled()).catch(() => {}); }, [isMember]);
 
   return (
     <div css={css`min-height:100dvh;@media(min-width:1040px){display:grid;grid-template-columns:248px minmax(0,1fr);}`}>

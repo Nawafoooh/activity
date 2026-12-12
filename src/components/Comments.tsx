@@ -5,7 +5,7 @@ import * as Mo from "motion/react-m";
 import { Clock, Lock, MessageCircle } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { useComments } from "../lib/data";
-import { api, errorMessage } from "../lib/api";
+import { errorMessage, submitComment } from "../lib/api";
 import { fmtRelative } from "../lib/format";
 import { Avatar } from "./Avatar";
 import { ReportButton } from "./Actions";
@@ -75,7 +75,7 @@ function CommentRow({ c, mine, onReply }: { c: Comment; mine: boolean; onReply?:
           <span>{fmtRelative(c.createdAt)}</span>
           {c.status === "pending" && mine && <span css={css`display:inline-flex;gap:4px;align-items:center;color:${color.date};font-weight:600;`}><Clock size={13} /> بانتظار المراجعة — يظهر لك فقط</span>}
           {onReply && <button onClick={onReply} css={css`border:0;background:none;padding:0;color:${color.teal};font-weight:600;font-size:.8rem;`}>رد</button>}
-          {!mine && c.status === "approved" && <ReportButton compact targetType="comment" targetId={c.id} />}
+          {!mine && c.status === "approved" && <ReportButton compact targetType="comment" targetId={c.id} postId={c.postId} excerpt={c.body} />}
         </div>
       </div>
     </Mo.article>
@@ -83,7 +83,7 @@ function CommentRow({ c, mine, onReply }: { c: Comment; mine: boolean; onReply?:
 }
 
 function Composer({ post, placeholder, replyTo, onDone, onCancelReply }: { post: Post; placeholder: string; replyTo: Comment | null; onDone: () => void; onCancelReply: () => void }) {
-  const { profile, role } = useAuth();
+  const { profile, role, can } = useAuth();
   const toast = useToast();
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
@@ -92,7 +92,7 @@ function Composer({ post, placeholder, replyTo, onDone, onCancelReply }: { post:
     if (!body.trim()) return;
     setBusy(true);
     try {
-      const r = await api.submitComment({ postId: post.id, body, parentId: replyTo?.id });
+      const r = await submitComment({ postId: post.id, body, parentId: replyTo?.id }, can("comment.moderate"));
       setBody(""); onDone();
       toast(r.status === "pending" ? "وصل تعليقك، وبيظهر بعد مراجعة المشرف." : "تم نشر تعليقك.");
     } catch (e) { toast(errorMessage(e), "error"); }

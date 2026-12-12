@@ -5,7 +5,7 @@ import type { Post } from "../lib/types";
 import { TYPE_LABEL } from "../lib/roles";
 import { fmtRelative } from "../lib/format";
 import { Avatar } from "./Avatar";
-import { MediaView } from "./MediaView";
+import { Img, MediaView } from "./MediaView";
 import { LikeButton, CommentCount, Views, ShareButton } from "./Actions";
 import { Protected } from "./Protected";
 import { color, radius } from "../theme/tokens";
@@ -96,7 +96,7 @@ function ArticleTeaser({ post }: { post: Post }) {
         <p css={css`font-family:"Noto Naskh Arabic",serif;color:${color.inkSoft};display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.9;`}>{post.excerpt || post.body}</p>
         <span css={css`display:inline-flex;gap:6px;align-items:center;font-size:.8rem;color:${color.teal};font-weight:600;`}><BookOpen size={14} /> اقرأ المقال · {post.readMinutes ?? 2} د قراءة</span>
       </div>
-      {cover && <img src={cover.url} alt="" loading="lazy" css={css`width:96px;height:96px;object-fit:cover;border-radius:${radius.sm};`} />}
+      {cover && <div css={css`width:96px;border-radius:${radius.sm};overflow:hidden;`}><Img m={cover} ratio="1/1" /></div>}
     </Link>
   );
 }

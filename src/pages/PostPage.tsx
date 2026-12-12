@@ -19,7 +19,7 @@ export default function PostPage() {
   const { id } = useParams();
   const { post, state } = usePost(id);
   useRecordView(post);
-  useSeo({ title: post?.title || "منشور", description: post?.body?.slice(0, 160), image: post?.media?.find((m) => m.kind === "image")?.url });
+  useSeo({ title: post?.title || "منشور", description: post?.body?.slice(0, 160)});
   useEffect(() => {
     if (state === "ok" && location.hash === "#comments") setTimeout(() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth" }), 200);
   }, [state]);
@@ -42,7 +42,7 @@ export default function PostPage() {
         <Protected enabled={post.protected === true}><MediaView media={post.media} title={post.title} /></Protected>
         <p css={css`font-size:.8rem;color:${color.muted};`}>نُشر {fmtHijri(post.publishAt)} · {fmtTime(post.publishAt)}</p>
         <footer css={css`display:flex;align-items:center;margin-inline:-8px;border-top:1px solid ${color.line};padding-top:6px;`}>
-          <LikeButton post={post} /><Views post={post} /><span css={css`flex:1`} /><ReportButton targetType="post" targetId={post.id} /><ShareButton post={post} />
+          <LikeButton post={post} /><Views post={post} /><span css={css`flex:1`} /><ReportButton targetType="post" targetId={post.id} postId={post.id} excerpt={post.title || post.body} /><ShareButton post={post} />
         </footer>
       </article>
       <section id="comments" css={css`margin-top:22px;scroll-margin-top:80px;`}>

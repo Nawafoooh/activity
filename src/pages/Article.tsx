@@ -21,7 +21,7 @@ export default function Article() {
   const { id } = useParams();
   const { post, state } = usePost(id);
   useRecordView(post);
-  useSeo({ title: post?.title, description: (post?.excerpt || post?.body)?.slice(0, 160), image: post?.media?.[0]?.url });
+  useSeo({ title: post?.title, description: (post?.excerpt || post?.body)?.slice(0, 160), });
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 30 });
 
@@ -47,13 +47,13 @@ export default function Article() {
           </div>
         </header>
         <Protected enabled={post.protected === true}>
-          {cover && <div css={css`border-radius:${radius.md};overflow:hidden;margin-bottom:28px;`}><Img m={cover} eager /></div>}
+          {cover && <div css={css`border-radius:${radius.md};overflow:hidden;margin-bottom:28px;`}><Img m={cover} eager full /></div>}
           <div css={body}>
             {blocks.map((b, i) => <BlockView key={i} b={b} />)}
           </div>
         </Protected>
         <footer css={css`display:flex;align-items:center;margin:32px -8px 0;padding-top:8px;border-top:1px solid ${color.line};`}>
-          <LikeButton post={post} /><Views post={post} /><span css={css`flex:1`} /><ReportButton targetType="post" targetId={post.id} /><ShareButton post={post} />
+          <LikeButton post={post} /><Views post={post} /><span css={css`flex:1`} /><ReportButton targetType="post" targetId={post.id} postId={post.id} excerpt={post.title || post.body} /><ShareButton post={post} />
         </footer>
         <section id="comments" css={css`margin-top:24px;`}>
           <h2 css={css`font-size:1.1rem;margin-bottom:14px;`}>وش رأيك في المقال؟</h2>
@@ -68,7 +68,7 @@ function BlockView({ b }: { b: Block }) {
   switch (b.t) {
     case "h": return <h2>{b.text}</h2>;
     case "q": return <blockquote><p>{b.text}</p>{b.cite && <cite>{b.cite}</cite>}</blockquote>;
-    case "img": return <figure><div css={css`border-radius:${radius.md};overflow:hidden;`}><Img m={{ kind: "image", url: b.url, path: b.path, w: b.w, h: b.h }} /></div>{b.caption && <figcaption>{b.caption}</figcaption>}</figure>;
+    case "img": return <figure><div css={css`border-radius:${radius.md};overflow:hidden;`}><Img m={{ kind: "image", id: b.id, thumb: b.thumb, w: b.w, h: b.h }} full /></div>{b.caption && <figcaption>{b.caption}</figcaption>}</figure>;
     default: return <p>{b.text}</p>;
   }
 }

@@ -40,10 +40,10 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/__/, /^\/api\//],
         runtimeCaching: [
           {
-            // صور وفيديو Firebase Storage: من الذاكرة أولاً (الروابط ثابتة لا تتغير)
-            urlPattern: ({ url }) => url.hostname === "firebasestorage.googleapis.com" && /\.(webp|avif|jpe?g|png)/.test(decodeURIComponent(url.pathname)),
+            // أغلفة مقاطع يوتيوب: من الذاكرة أولاً (صور المنصة نفسها محفوظة في ذاكرة Firestore المحلية)
+            urlPattern: ({ url }) => url.hostname === "i.ytimg.com",
             handler: "CacheFirst",
-            options: { cacheName: "media-images", expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 }, cacheableResponse: { statuses: [0, 200] } },
+            options: { cacheName: "yt-posters", expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 14 }, cacheableResponse: { statuses: [0, 200] } },
           },
         ],
       },
@@ -58,7 +58,6 @@ export default defineConfig({
           if (id.includes("node_modules/firebase/") || id.includes("node_modules/@firebase/")) {
             if (id.includes("firestore")) return "fb-firestore";
             if (id.includes("auth")) return "fb-auth";
-            if (id.includes("storage")) return "fb-storage";
             return "fb-core";
           }
           if (id.includes("node_modules/motion") || id.includes("framer-motion")) return "motion";

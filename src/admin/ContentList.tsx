@@ -1,10 +1,11 @@
 import { css } from "@emotion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { collection, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp, startAfter, updateDoc, where, type DocumentSnapshot } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp, startAfter, where, type DocumentSnapshot } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/auth";
-import { errorMessage } from "../lib/api";
+import { auditedBatch, errorMessage } from "../lib/api";
+import { Img } from "../components/MediaView";
 import { TYPE_LABEL } from "../lib/roles";
 import { fmtHijriShort, fmtRelative, fmtTime } from "../lib/format";
 import { Button, Chip, EmptyState, ErrorState, Skeleton, useToast } from "../components/ui";
@@ -51,7 +52,10 @@ export default function ContentList() {
 
   async function setStatus(p: Post, status: PostStatus) {
     try {
-      await updateDoc(doc(db, "posts", p.id), { status, reviewedBy: user!.uid, reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(), ...(status === "published" && p.status === "pending" ? { publishAt: serverTimestamp() } : {}) });
+      // كل قرار مراجعة يُسجَّل في سجل التدقيق باسم المراجع (القواعد ترفضه بدون ذلك)
+      const { b, auditRef } = auditedBatch(user!.uid, `post.${status}`, `posts/${p.id}`, { from: p.status });
+      b.update(doc(db, "posts", p.id), { status, reviewedBy: user!.uid, reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(), auditRef, ...(status === "published" && p.status === "pending" ? { publishAt: serverTimestamp() } : {}) });
+      await b.commit();
       setItems((xs) => xs.filter((x) => x.id !== p.id || tab === "mine").map((x) => (x.id === p.id ? { ...x, status } : x)));
       toast(status === "published" ? "تم النشر." : status === "rejected" ? "رُفض المنشور." : "تم التحديث.");
     } catch (e) { toast(errorMessage(e), "error"); }
@@ -77,7 +81,7 @@ export default function ContentList() {
           return (
             <article key={p.id} css={[panel, css`display:grid;gap:10px;padding:14px 16px;`]}>
               <div css={css`display:flex;gap:10px;align-items:flex-start;`}>
-                {p.media?.[0] && <img src={p.media[0].kind === "video" ? p.media[0].poster : p.media[0].url} alt="" loading="lazy" css={css`width:56px;height:56px;border-radius:10px;object-fit:cover;flex-shrink:0;`} />}
+                {p.media?.[0] && <div css={css`width:56px;border-radius:10px;overflow:hidden;flex-shrink:0;`}><Img m={p.media[0]} ratio="1/1" /></div>}
                 <div css={css`flex:1;min-width:0;display:grid;gap:3px;`}>
                   <p css={css`font-weight:700;`}>{p.title || p.body.slice(0, 60) || "بدون عنوان"}</p>
                   <p css={css`font-size:.8rem;color:${color.muted};`}>

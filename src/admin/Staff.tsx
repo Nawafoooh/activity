@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/auth";
-import { api, errorMessage } from "../lib/api";
+import { createStaffAccount, errorMessage, setUserRole, setUserStatus } from "../lib/api";
 import { ROLE_LABEL } from "../lib/roles";
 import { Button, ErrorState, Field, inputCss, Skeleton, useToast } from "../components/ui";
 import { AdminTitle, panel, table, scrollX } from "./kit";
@@ -19,7 +19,7 @@ export default function Staff() {
   const [role, setRole] = useState<Role>("teacher");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   const [list, setList] = useState<(UserProfile & { uid: string })[] | null>(null);
   const roles: Role[] = myRole === "sysadmin" ? ["teacher", "activity_lead", "principal", "sysadmin"] : ["teacher", "activity_lead", "principal"];
 
@@ -30,20 +30,20 @@ export default function Staff() {
   async function create() {
     setErr(null); setBusy(true);
     try {
-      const r = await api.createStaffAccount({ email, displayName: name, role, title });
-      setLink(r.setPasswordLink); setEmail(""); setName(""); setTitle(""); void load();
+      await createStaffAccount({ email, displayName: name, role, title });
+      setSent(email.trim()); setEmail(""); setName(""); setTitle(""); void load();
       toast("أُنشئ الحساب.");
     } catch (e) { setErr(errorMessage(e)); }
     finally { setBusy(false); }
   }
   async function changeRole(uid: string, r: Role) {
-    try { await api.setUserRole({ uid, role: r }); toast("تغيّر الدور. سيحتاج المستخدم لتسجيل الدخول مجدداً."); void load(); }
+    try { await setUserRole(uid, r); toast("تغيّر الدور، ويسري فوراً."); void load(); }
     catch (e) { toast(errorMessage(e), "error"); }
   }
   async function toggle(u: UserProfile & { uid: string }) {
     const next = u.status === "suspended" ? "active" : "suspended";
     if (!confirm(next === "suspended" ? `إيقاف حساب ${u.displayName}؟` : `إعادة تفعيل ${u.displayName}؟`)) return;
-    try { await api.setUserStatus({ uid: u.uid, status: next }); toast(next === "suspended" ? "أوقف الحساب." : "فُعّل الحساب."); void load(); }
+    try { await setUserStatus(u.uid, next); toast(next === "suspended" ? "أوقف الحساب." : "فُعّل الحساب."); void load(); }
     catch (e) { toast(errorMessage(e), "error"); }
   }
 
@@ -62,12 +62,10 @@ export default function Staff() {
         </div>
         {err && <ErrorState message={err} />}
         <Button onClick={create} loading={busy} disabled={!email || name.length < 3}>إنشاء الحساب</Button>
-        {link && (
-          <div css={css`padding:12px;border-radius:12px;background:${color.mist};display:grid;gap:8px;`}>
-            <p css={css`font-weight:600;`}>أرسل هذا الرابط للمنسوب ليعيّن كلمة المرور بنفسه:</p>
-            <code dir="ltr" css={css`font-size:.75rem;word-break:break-all;`}>{link}</code>
-            <Button size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(link).then(() => toast("نُسخ الرابط."))}>نسخ الرابط</Button>
-          </div>
+        {sent && (
+          <p role="status" css={css`padding:12px;border-radius:12px;background:${color.mist};`}>
+            أُنشئ الحساب وأرسلنا رسالة إلى <bdi dir="ltr">{sent}</bdi> ليعيّن كلمة المرور بنفسه. إن لم تصله، يضغط "نسيت كلمة المرور" في صفحة الدخول.
+          </p>
         )}
       </section>
       <section css={panel}>

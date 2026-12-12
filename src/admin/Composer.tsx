@@ -1,12 +1,13 @@
 import { css } from "@emotion/react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addDoc, collection, doc, getDoc, serverTimestamp, Timestamp, updateDoc } from "firebase/firestore";
-import { ImagePlus, Film, X, Heading2, Quote, Pilcrow, Image as ImageIcon, ArrowUp, ArrowDown, ChevronDown } from "lucide-react";
+import { collection, deleteDoc, doc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc } from "firebase/firestore";
+import { ImagePlus, X, Heading2, Quote, Pilcrow, Image as ImageIcon, ArrowUp, ArrowDown, ChevronDown } from "lucide-react";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/auth";
 import { useCategories } from "../lib/data";
-import { prepareMedia, uploadPrepared, type Prepared } from "../lib/media";
+import { parseYouTube, prepareImage, setMediaVisibility, uploadPrepared, useMediaSrc, ytPoster, type Prepared } from "../lib/media";
+import { Img } from "../components/MediaView";
 import { errorMessage } from "../lib/api";
 import { ROLE_LABEL, TYPE_LABEL } from "../lib/roles";
 import { readMinutes } from "../lib/format";
@@ -16,11 +17,11 @@ import { color, radius } from "../theme/tokens";
 import type { Block, Media, Post, PostType } from "../lib/types";
 
 const TYPES: PostType[] = ["news", "announcement", "photo", "album", "video", "article", "discussion", "achievement"];
-type Draft = { kind: "existing"; m: Media } | { kind: "new"; p: Prepared; progress: number };
+type Draft = { kind: "existing"; m: Media } | { kind: "new"; p: Prepared };
 
 /**
  * محرر النشر السريع: نوع → صور/فيديو → عنوان → نشر. الخيارات المتقدمة مطوية.
- * الصور تُضغط إلى WebP قبل الرفع، والفيديو يُعاد ترميزه إلى 720p عند الحاجة.
+ * الصور تُضغط إلى WebP وتُحفظ في المنصة، والفيديو رابط مقطع يوتيوب (غير مدرج).
  */
 export default function Composer() {
   const { id } = useParams();
@@ -47,6 +48,8 @@ export default function Composer() {
   const [err, setErr] = useState<string | null>(null);
   const [existing, setExisting] = useState<Post | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [ytUrl, setYtUrl] = useState("");
+  const [vertical, setVertical] = useState(true);
   const canPublish = can("post.publish");
 
   useEffect(() => {
@@ -58,6 +61,8 @@ export default function Composer() {
       setExisting(p); setType(p.type); setTitle(p.title); setBody(p.body); setExcerpt(p.excerpt ?? "");
       setBlocks(p.blocks?.length ? p.blocks : [{ t: "p", text: p.body }]);
       setMedia(p.media.map((m) => ({ kind: "existing", m }))); setVisibility(p.visibility); setCategoryId(p.categoryId ?? "");
+      const v = p.media.find((m) => m.kind === "video");
+      if (v?.yt) { setYtUrl(`https://youtu.be/${v.yt}`); setVertical(!v.w || !v.h || v.h > v.w); }
       setFeatured(!!p.featured); setAllowComments(p.allowComments !== false); setProtect(!!p.protected);
       if (p.status === "scheduled") setScheduleAt(toLocal(p.publishAt.toDate()));
     }).catch((e) => setErr(errorMessage(e)));
@@ -72,11 +77,10 @@ export default function Composer() {
     setErr(null);
     const list = Array.from(files).slice(0, maxMedia - media.length);
     for (const f of list) {
-      setPreparing(f.type.startsWith("video") ? "نجهّز الفيديو ونضغطه… قد يستغرق مدة المقطع تقريباً" : "نضغط الصورة…");
+      setPreparing("نضغط الصورة…");
       try {
-        const p = await prepareMedia(f, { onProgress: (x) => setPreparing(`نضغط الفيديو… ${Math.round(x * 100)}%`) });
-        if (isVideo !== (p.kind === "video")) throw new Error(isVideo ? "اختر ملف فيديو." : "اختر صوراً فقط لهذا النوع.");
-        setMedia((m) => [...m, { kind: "new", p, progress: 0 }]);
+        const p = await prepareImage(f);
+        setMedia((m) => [...m, { kind: "new", p }]);
       } catch (e) { setErr((e as Error).message); }
     }
     setPreparing(null);
@@ -88,23 +92,27 @@ export default function Composer() {
   async function save(intent: "publish" | "draft") {
     setErr(null);
     if (isArticle ? !title.trim() || !blocks.some((b) => b.t === "p" && b.text.trim()) : !title.trim() && !body.trim()) return setErr("اكتب عنواناً أو نصاً.");
-    if ((isVideo || type === "photo" || type === "album") && media.length === 0) return setErr(isVideo ? "أضف الفيديو." : "أضف صورة واحدة على الأقل.");
+    const yt = isVideo ? parseYouTube(ytUrl) : null;
+    if (isVideo && !yt) return setErr("الصق رابط مقطع يوتيوب صحيح.");
+    if ((type === "photo" || type === "album") && media.length === 0) return setErr("أضف صورة واحدة على الأقل.");
     setBusy(true);
     try {
       const uploaded: Media[] = [];
-      for (let i = 0; i < media.length; i++) {
-        const d = media[i];
+      if (yt) uploaded.push({ kind: "video", yt, w: vertical ? 9 : 16, h: vertical ? 16 : 9 });
+      else for (const d of media) {
         if (d.kind === "existing") { uploaded.push(d.m); continue; }
-        uploaded.push(await uploadPrepared(user!.uid, d.p, (x) => setMedia((m) => m.map((y, j) => (j === i && y.kind === "new" ? { ...y, progress: x } : y)))));
+        uploaded.push(await uploadPrepared(user!.uid, d.p, visibility));
       }
+      if (existing && existing.visibility !== visibility) await setMediaVisibility(uploaded, visibility);
       // صور المقال داخل الكتل
       const finalBlocks: Block[] = [];
       for (const b of blocks) {
-        if (b.t === "img" && b.url.startsWith("blob:")) {
-          const prep = pendingBlockImages.current.get(b.url);
-          if (prep) { const m = await uploadPrepared(user!.uid, prep); finalBlocks.push({ ...b, url: m.url, path: m.path, w: m.w, h: m.h }); continue; }
+        if (b.t === "img" && b.id.startsWith("blob:")) {
+          const prep = pendingBlockImages.current.get(b.id);
+          if (prep) { const m = await uploadPrepared(user!.uid, prep, visibility); finalBlocks.push({ ...b, id: m.id!, thumb: m.thumb, w: m.w, h: m.h }); }
+          continue;
         }
-        if ((b.t === "img" && b.url) || (b.t !== "img" && b.text.trim())) finalBlocks.push(b);
+        if ((b.t === "img" && b.id) || (b.t !== "img" && b.text.trim())) finalBlocks.push(b);
       }
       const plain = isArticle ? finalBlocks.filter((b) => b.t === "p" || b.t === "q" || b.t === "h").map((b) => ("text" in b ? b.text : "")).join("\n\n") : body.trim();
       const sched = scheduleAt ? new Date(scheduleAt) : null;
@@ -116,14 +124,18 @@ export default function Composer() {
         updatedAt: serverTimestamp(),
       };
       if (isArticle) { data.blocks = finalBlocks; data.excerpt = (excerpt.trim() || plain.slice(0, 220)).slice(0, 300); data.readMinutes = readMinutes(plain); }
+      const ref = existing ? doc(db, "posts", existing.id) : doc(collection(db, "posts"));
       if (existing) {
-        await updateDoc(doc(db, "posts", existing.id), data);
+        await updateDoc(ref, data);
       } else {
-        await addDoc(collection(db, "posts"), {
+        await setDoc(ref, {
           ...data, authorId: user!.uid, authorName: profile!.displayName, authorRole: role, authorRoleLabel: profile?.title || ROLE_LABEL[role!],
           counts: { likes: 0, comments: 0, views: 0 }, createdAt: serverTimestamp(),
         });
       }
+      // قائمة النشر المجدول: أول عضو يفتح المنصة بعد الموعد ينشره
+      if (status === "scheduled") await setDoc(doc(db, "schedule", ref.id), { publishAt: data.publishAt });
+      else if (existing?.status === "scheduled") await deleteDoc(doc(db, "schedule", ref.id)).catch(() => {});
       toast(status === "published" ? "تم النشر." : status === "scheduled" ? "تمت جدولة المنشور." : status === "pending" ? "أُرسل المنشور للمراجعة." : "حُفظت المسودة.");
       nav("/admin/content", { replace: true });
     } catch (e) { setErr(errorMessage(e)); }
@@ -133,9 +145,9 @@ export default function Composer() {
   const pendingBlockImages = useRef(new Map<string, Prepared>());
   async function addBlockImage(i: number, f: File) {
     try {
-      const p = await prepareMedia(f);
+      const p = await prepareImage(f);
       pendingBlockImages.current.set(p.previewUrl, p);
-      setBlocks((bs) => bs.map((b, j) => (j === i ? { t: "img", url: p.previewUrl, path: "", w: p.w, h: p.h, caption: "" } : b)));
+      setBlocks((bs) => bs.map((b, j) => (j === i ? { t: "img", id: p.previewUrl, w: p.w, h: p.h, caption: "" } : b)));
     } catch (e) { setErr((e as Error).message); }
   }
 
@@ -147,17 +159,24 @@ export default function Composer() {
           {TYPES.map((t) => <Chip key={t} active={type === t} onClick={() => { if (!existing) setType(t); }}>{TYPE_LABEL[t]}</Chip>)}
         </div>
 
-        {!isArticle && (
+        {isVideo && (
+          <div css={[panel, css`display:grid;gap:12px;`]}>
+            <Field id="yt" label="رابط المقطع على يوتيوب" hint="ارفع المقطع على قناة المدرسة كـ «غير مدرج» (Unlisted) ثم الصق رابطه هنا.">
+              <input id="yt" dir="ltr" inputMode="url" value={ytUrl} onChange={(e) => setYtUrl(e.target.value)} placeholder="https://youtube.com/shorts/…" css={inputCss} />
+            </Field>
+            <Toggle checked={vertical} onChange={setVertical} label="مقطع عمودي (Shorts)" hint="يظهر في قسم المقاطع القصيرة بملء الشاشة." />
+            {parseYouTube(ytUrl) && <img src={ytPoster(parseYouTube(ytUrl)!)} alt="" css={css`border-radius:${radius.md};max-height:200px;width:auto;justify-self:start;`} />}
+          </div>
+        )}
+        {!isArticle && !isVideo && (
           <div css={panel}>
-            <input ref={fileRef} type="file" hidden multiple={!isVideo && type !== "photo"} accept={isVideo ? "video/mp4,video/webm,video/quicktime" : "image/*"} onChange={(e) => addFiles(e.target.files)} />
+            <input ref={fileRef} type="file" hidden multiple={type !== "photo"} accept="image/*" onChange={(e) => addFiles(e.target.files)} />
             {media.length > 0 && (
               <div css={css`display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:12px;`}>
                 {media.map((d, i) => {
-                  const src = d.kind === "existing" ? (d.m.kind === "video" ? d.m.poster : d.m.url) : d.p.previewUrl;
                   return (
                     <div key={i} css={css`position:relative;aspect-ratio:1;border-radius:${radius.sm};overflow:hidden;background:${color.mist};`}>
-                      {src && <img src={src} alt="" css={css`width:100%;height:100%;object-fit:cover;`} />}
-                      {d.kind === "new" && busy && <span css={css`position:absolute;inset-inline:0;bottom:0;height:4px;background:${color.teal};transform-origin:right;transform:scaleX(${d.progress});`} />}
+                      {d.kind === "existing" ? <Img m={d.m} ratio="1/1" /> : <img src={d.p.previewUrl} alt="" css={css`width:100%;height:100%;object-fit:cover;`} />}
                       <button onClick={() => setMedia((m) => m.filter((_, j) => j !== i))} aria-label="إزالة" css={css`position:absolute;top:4px;inset-inline-end:4px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;`}><X size={14} /></button>
                     </div>
                   );
@@ -167,8 +186,8 @@ export default function Composer() {
             {media.length < maxMedia && (
               <button onClick={() => fileRef.current?.click()} disabled={!!preparing}
                 css={css`width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:${media.length ? "14px" : "30px"} 16px;border:1.5px dashed ${color.mistDeep};border-radius:${radius.md};background:${color.paper};color:${color.tealDeep};font-weight:700;`}>
-                {isVideo ? <Film size={28} /> : <ImagePlus size={28} />}
-                {preparing ?? (isVideo ? "اختر الفيديو (حتى دقيقتين، عمودي يفضّل)" : media.length ? "أضف صوراً أخرى" : "صوّر أو اختر صوراً")}
+                <ImagePlus size={28} />
+                {preparing ?? (media.length ? "أضف صوراً أخرى" : "صوّر أو اختر صوراً")}
               </button>
             )}
             {(type === "news" || type === "announcement" || type === "discussion" || type === "achievement") && media.length === 0 && <p css={css`font-size:.8rem;color:${color.muted};margin-top:6px;`}>الصور اختيارية لهذا النوع.</p>}
@@ -188,7 +207,7 @@ export default function Composer() {
             <Field id="cover" label="صورة الغلاف (اختيارية)">
               <div>
                 <input ref={fileRef} id="cover" type="file" accept="image/*" hidden onChange={(e) => { setMedia([]); void addFiles(e.target.files); }} />
-                {media[0] ? <div css={css`position:relative;`}><img src={media[0].kind === "existing" ? media[0].m.url : media[0].p.previewUrl} alt="" css={css`border-radius:${radius.md};max-height:220px;width:100%;object-fit:cover;`} /><button onClick={() => setMedia([])} css={css`position:absolute;top:8px;inset-inline-end:8px;border:0;border-radius:99px;padding:4px 10px;background:rgba(0,0,0,.6);color:#fff;`}>إزالة</button></div>
+                {media[0] ? <div css={css`position:relative;border-radius:${radius.md};overflow:hidden;max-height:220px;`}>{media[0].kind === "existing" ? <Img m={media[0].m} ratio="16/9" full /> : <img src={media[0].p.previewUrl} alt="" css={css`max-height:220px;width:100%;object-fit:cover;`} />}<button onClick={() => setMedia([])} css={css`position:absolute;top:8px;inset-inline-end:8px;border:0;border-radius:99px;padding:4px 10px;background:rgba(0,0,0,.6);color:#fff;`}>إزالة</button></div>
                   : <Button variant="secondary" onClick={() => fileRef.current?.click()} loading={!!preparing}><ImagePlus size={17} /> اختر صورة</Button>}
               </div>
             </Field>
@@ -219,7 +238,7 @@ export default function Composer() {
                 </Field>
               )}
               {canPublish && (
-                <Field id="sched" label="جدولة النشر" hint="اتركه فارغاً للنشر الآن. المنشورات المجدولة تُنشر تلقائياً خلال 5 دقائق من موعدها.">
+                <Field id="sched" label="جدولة النشر" hint="اتركه فارغاً للنشر الآن. يظهر المنشور تلقائياً بعد موعده عند أول زيارة لأي عضو.">
                   <input id="sched" type="datetime-local" value={scheduleAt} min={toLocal(new Date())} onChange={(e) => setScheduleAt(e.target.value)} css={inputCss} />
                 </Field>
               )}
@@ -242,7 +261,7 @@ export default function Composer() {
 function BlockEditor({ blocks, setBlocks, onImage }: { blocks: Block[]; setBlocks: React.Dispatch<React.SetStateAction<Block[]>>; onImage: (i: number, f: File) => void }) {
   const update = (i: number, patch: Partial<Block>) => setBlocks((bs) => bs.map((b, j) => (j === i ? ({ ...b, ...patch } as Block) : b)));
   const move = (i: number, d: number) => setBlocks((bs) => { const c = [...bs]; const [x] = c.splice(i, 1); c.splice(i + d, 0, x); return c; });
-  const add = (t: Block["t"]) => setBlocks((bs) => [...bs, t === "img" ? { t, url: "", path: "" } : t === "q" ? { t, text: "", cite: "" } : { t, text: "" }]);
+  const add = (t: Block["t"]) => setBlocks((bs) => [...bs, t === "img" ? { t, id: "" } : t === "q" ? { t, text: "", cite: "" } : { t, text: "" }]);
   return (
     <div css={css`display:grid;gap:10px;`}>
       <span css={css`font-weight:600;font-size:.92rem;`}>متن المقال</span>
@@ -250,7 +269,7 @@ function BlockEditor({ blocks, setBlocks, onImage }: { blocks: Block[]; setBlock
         <div key={i} css={css`display:grid;grid-template-columns:1fr auto;gap:6px;align-items:start;`}>
           {b.t === "img" ? (
             <div css={css`display:grid;gap:6px;`}>
-              {b.url ? <img src={b.url} alt="" css={css`border-radius:${radius.md};max-height:220px;object-fit:cover;width:100%;`} />
+              {b.id ? <BlockImg id={b.id} />
                 : <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && onImage(i, e.target.files[0])} css={inputCss} aria-label="صورة داخل المقال" />}
               <input placeholder="وصف الصورة (اختياري)" value={b.caption ?? ""} onChange={(e) => update(i, { caption: e.target.value })} css={inputCss} />
             </div>
@@ -280,3 +299,10 @@ function BlockEditor({ blocks, setBlocks, onImage }: { blocks: Block[]; setBlock
 }
 const mini = css`display:grid;place-items:center;width:30px;height:30px;border:1px solid ${color.line};border-radius:8px;background:#fff;color:${color.muted};&:disabled{opacity:.35;}`;
 const toLocal = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+function BlockImg({ id }: { id: string }) {
+  const { src } = useMediaSrc(id.startsWith("blob:") ? null : id);
+  const url = id.startsWith("blob:") ? id : src;
+  return url ? <img src={url} alt="" css={css`border-radius:${radius.md};max-height:220px;object-fit:cover;width:100%;`} />
+    : <div css={css`height:120px;border-radius:${radius.md};background:${color.mist};`} />;
+}

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { onIdTokenChanged, signOut, type User } from "firebase/auth";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import type { Capability, Role, UserProfile } from "./types";
@@ -8,6 +8,7 @@ import { usePermissions } from "./settings";
 
 interface AuthState {
   user: User | null;
+  /** الدور من ملف المستخدم في Firestore — المصدر نفسه الذي تقرؤه قواعد الأمان */
   role: Role | null;
   suspended: boolean;
   profile: UserProfile | null;
@@ -16,49 +17,44 @@ interface AuthState {
   isStaff: boolean;
   isSuper: boolean;
   can: (cap: Capability) => boolean;
-  refreshClaims: () => Promise<void>;
   logout: () => Promise<void>;
 }
 const Ctx = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [role, setRole] = useState<Role | null>(null);
-  const [suspended, setSuspended] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
+  // uid whose profile snapshot has arrived ("" = signed out). Comparing it with the
+  // current user avoids a render where the user is known but the profile is stale.
+  const [profileFor, setProfileFor] = useState<string | null>(null);
 
-  useEffect(() => onIdTokenChanged(auth, async (u) => {
-    setUser(u);
-    if (u) {
-      const t = await u.getIdTokenResult();
-      setRole((t.claims.role as Role) ?? null);
-      setSuspended(t.claims.suspended === true);
-    } else { setRole(null); setSuspended(false); setProfile(null); }
-    setLoading(false);
-  }), []);
+  useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); setAuthReady(true); }), []);
 
   useEffect(() => {
-    if (!user || !role) return;
-    return onSnapshot(doc(db, "users", user.uid), (s) => setProfile(s.exists() ? (s.data() as UserProfile) : null), () => setProfile(null));
-  }, [user, role]);
+    setProfile(null);
+    if (!user) { setProfileFor(""); return; }
+    const uid = user.uid;
+    return onSnapshot(doc(db, "users", uid),
+      (s) => { setProfile(s.exists() ? (s.data() as UserProfile) : null); setProfileFor(uid); },
+      () => { setProfile(null); setProfileFor(uid); });
+  }, [user]);
 
-  const isStaffEl = useMemo(() => !!role && !suspended && STAFF.includes(role), [role, suspended]);
+  const profileReady = profileFor === (user?.uid ?? "");
+  const role = profileReady ? profile?.role ?? null : null;
+  const suspended = !!profile && profile.status !== "active";
+  const isStaffEl = !!role && !suspended && STAFF.includes(role);
   const perms = usePermissions(isStaffEl);
 
   const value = useMemo<AuthState>(() => {
     const isMember = !!user && !!role && !suspended;
     const isSuper = isMember && SUPER.includes(role!);
     return {
-      user, role, suspended, profile, loading, isMember, isStaff: isStaffEl, isSuper,
+      user, role, suspended, profile, loading: !authReady || !profileReady, isMember, isStaff: isStaffEl, isSuper,
       can: (cap) => isSuper || (isStaffEl && ((perms ?? DEFAULT_PERMISSIONS)[role!] ?? []).includes(cap)),
-      refreshClaims: async () => {
-        if (!auth.currentUser) return;
-        await auth.currentUser.getIdToken(true);
-      },
       logout: () => signOut(auth),
     };
-  }, [user, role, suspended, profile, loading, isStaffEl, perms]);
+  }, [user, role, suspended, profile, authReady, profileReady, isStaffEl, perms]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

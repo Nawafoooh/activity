@@ -10,7 +10,8 @@ import { useSeo } from "../lib/seo";
 import { LatticeBg } from "../components/Logo";
 import { PostCard, postLink } from "../components/PostCard";
 import { CompetitionEntry, competitionPhase } from "../components/CompetitionEntry";
-import { Img } from "../components/MediaView";
+import { Img, mediaKey } from "../components/MediaView";
+import { ytPoster } from "../lib/media";
 import { EmptyState, ErrorState, PostSkeleton, SectionHeader, Skeleton } from "../components/ui";
 import { color, ease, radius } from "../theme/tokens";
 import type { Post } from "../lib/types";
@@ -79,7 +80,7 @@ export default function Home() {
             <SectionHeader title="من أنشطتنا" action={<Link to="/gallery">المعرض</Link>} />
             <div css={css`display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border-radius:${radius.lg};overflow:hidden;@media(min-width:720px){grid-template-columns:repeat(6,1fr);}`}>
               {photos.items.flatMap((p) => p.media.filter((m) => m.kind === "image").slice(0, 2).map((m) => ({ p, m }))).slice(0, 6).map(({ p, m }) => (
-                <Link key={m.path} to={`/p/${p.id}`} aria-label={p.title}><Img m={m} ratio="1/1" /></Link>
+                <Link key={mediaKey(m)} to={`/p/${p.id}`} aria-label={p.title}><Img m={m} ratio="1/1" /></Link>
               ))}
             </div>
           </section>
@@ -112,7 +113,7 @@ function Featured({ post }: { post: Post }) {
   return (
     <Link to={postLink(post)} css={css`position:relative;display:block;border-radius:${radius.lg};overflow:hidden;background:${color.ink};color:#fff;aspect-ratio:4/5;@media(min-width:600px){aspect-ratio:16/11;}
       &:hover img{transform:scale(1.02);} img{transition:transform .6s ${"cubic-bezier(.22,1,.36,1)"};}`}>
-      {img ? <Img m={img} fill eager /> : <div css={css`position:absolute;inset:0;background:${color.tealDeep};`} />}
+      {img ? <Img m={img} fill eager full /> : <div css={css`position:absolute;inset:0;background:${color.tealDeep};`} />}
       <div css={css`position:absolute;inset:0;background:linear-gradient(to top, rgba(10,30,29,.88) 0%, rgba(10,30,29,.2) 55%, transparent 75%);`} />
       <div css={css`position:absolute;inset-inline:0;bottom:0;padding:20px;display:grid;gap:6px;`}>
         <span css={css`font-size:.8rem;font-weight:600;opacity:.85;`}>أبرز الأخبار · {fmtRelative(post.publishAt)}</span>
@@ -137,7 +138,7 @@ function ShortThumb({ post }: { post: Post }) {
   const v = post.media.find((m) => m.kind === "video");
   return (
     <Link to={`/shorts?v=${post.id}`} css={css`position:relative;flex-shrink:0;width:135px;aspect-ratio:9/16;border-radius:${radius.md};overflow:hidden;background:${color.ink};color:#fff;scroll-snap-align:start;`}>
-      {v?.poster && <img src={v.poster} alt="" loading="lazy" css={css`width:100%;height:100%;object-fit:cover;`} />}
+      {v?.yt && <img src={ytPoster(v.yt)} alt="" loading="lazy" css={css`width:100%;height:100%;object-fit:cover;`} />}
       <div css={css`position:absolute;inset:0;background:linear-gradient(to top, rgba(0,0,0,.7), transparent 50%);`} />
       <Play size={18} fill="#fff" css={css`position:absolute;top:10px;inset-inline-start:10px;`} aria-hidden />
       <p css={css`position:absolute;bottom:8px;inset-inline:8px;font-size:.8rem;font-weight:600;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;`}>{post.title}</p>

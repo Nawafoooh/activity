@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { Media } from "../lib/types";
 import { Protected } from "./Protected";
+import { useMediaSrc } from "../lib/media";
 
 export function Lightbox({ items, start, onClose, caption }: { items: Media[]; start: number; onClose: () => void; caption?: string }) {
   const [i, setI] = useState(start);
@@ -25,7 +26,7 @@ export function Lightbox({ items, start, onClose, caption }: { items: Media[]; s
       </div>
       <div css={css`display:grid;place-items:center;padding:0 8px;min-height:0;`}>
         <Protected>
-          <img src={m.url} alt={m.alt ?? ""} draggable={false} css={css`max-width:100%;max-height:calc(100dvh - 150px);object-fit:contain;`} />
+          <Full id={m.id} alt={m.alt} />
         </Protected>
       </div>
       <div css={css`display:flex;justify-content:center;gap:16px;align-items:center;padding:12px 16px calc(12px + var(--safe-bottom));`}>
@@ -38,3 +39,9 @@ export function Lightbox({ items, start, onClose, caption }: { items: Media[]; s
   );
 }
 const nav = css`display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;`;
+
+function Full({ id, alt }: { id?: string; alt?: string }) {
+  const { src } = useMediaSrc(id);
+  return src ? <img src={src} alt={alt ?? ""} draggable={false} css={css`max-width:100%;max-height:calc(100dvh - 150px);object-fit:contain;`} />
+    : <div css={css`width:min(80vw,480px);aspect-ratio:4/3;border-radius:12px;background:rgba(255,255,255,.08);`} />;
+}

@@ -5,7 +5,7 @@ import * as Mo from "motion/react-m";
 import { Check, Clock, Trophy } from "lucide-react";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/auth";
-import { api, errorMessage } from "../lib/api";
+import { errorMessage, submitCompetitionEntry } from "../lib/api";
 import { fmtCountdown, fmtNum } from "../lib/format";
 import { useLoginPrompt } from "./LoginPrompt";
 import { Button, useToast } from "./ui";
@@ -42,7 +42,7 @@ export function CompetitionEntry({ post, compact }: { post: Post; compact?: bool
     setBusy(true);
     try {
       const answer = c.kind === "challenge" ? text : choice;
-      await api.submitCompetitionEntry({ postId: post.id, answer });
+      await submitCompetitionEntry(post, answer);
       setMine({ answer });
       toast(c.kind === "poll" ? "وصل صوتك، شكراً لمشاركتك." : "سجلنا مشاركتك. بالتوفيق!");
     } catch (e) { toast(errorMessage(e), "error"); }

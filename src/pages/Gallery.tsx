@@ -4,7 +4,7 @@ import { Images } from "lucide-react";
 import { useCategories, useInView, usePostFeed } from "../lib/data";
 import { useSeo } from "../lib/seo";
 import { Page, PageTitle } from "../components/Shell";
-import { Img } from "../components/MediaView";
+import { Img, mediaKey } from "../components/MediaView";
 import { Lightbox } from "../components/Lightbox";
 import { Protected } from "../components/Protected";
 import { Chip, EmptyState, ErrorState, Skeleton } from "../components/ui";
@@ -42,7 +42,7 @@ export default function Gallery() {
           <h2 css={css`font-size:1rem;margin-bottom:10px;color:#3D5755;`}>{month}</h2>
           <div css={css`columns:2;column-gap:6px;@media(min-width:720px){columns:3;}@media(min-width:1040px){columns:4;}`}>
             {posts.flatMap((p) => p.media.filter((m) => m.kind === "image").map((m, i, arr) => (
-              <button key={m.path} onClick={() => setOpen({ items: arr, i, caption: p.title })} aria-label={`${p.title} — صورة ${i + 1}`}
+              <button key={mediaKey(m, i)} onClick={() => setOpen({ items: arr, i, caption: p.title })} aria-label={`${p.title} — صورة ${i + 1}`}
                 css={css`display:block;width:100%;border:0;padding:0;margin:0 0 6px;break-inside:avoid;border-radius:${radius.sm};overflow:hidden;background:none;`}>
                 <Protected enabled={p.protected === true}><Img m={m} /></Protected>
               </button>

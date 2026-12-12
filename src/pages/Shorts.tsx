@@ -1,7 +1,8 @@
 import { css } from "@emotion/react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Volume2, VolumeX, MessageCircle, PlaySquare } from "lucide-react";
+import { ArrowRight, Volume2, VolumeX, MessageCircle, Play, PlaySquare } from "lucide-react";
+import { ytEmbed, ytPoster } from "../lib/media";
 import { useInView, usePost, usePostFeed } from "../lib/data";
 import { useSeo } from "../lib/seo";
 import { recordViewOnce } from "../lib/views";
@@ -56,9 +57,11 @@ export default function Shorts() {
 
 function Short({ post, active, near, muted, onActive, onComments }: { post: Post; index: number; active: boolean; near: boolean; muted: boolean; onActive: () => void; onComments: () => void }) {
   const ref = useRef<HTMLElement>(null);
-  const vid = useRef<HTMLVideoElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
   const [paused, setPaused] = useState(false);
-  const m = post.media.find((x) => x.kind === "video");
+  const m = post.media.find((x) => x.kind === "video" && x.yt);
+  // أوامر مشغّل يوتيوب عبر postMessage (enablejsapi=1)
+  const cmd = (func: string) => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args: [] }), "https://www.youtube-nocookie.com");
 
   useEffect(() => {
     const el = ref.current;
@@ -68,26 +71,24 @@ function Short({ post, active, near, muted, onActive, onComments }: { post: Post
     return () => io.disconnect();
   }, [onActive]);
 
-  useEffect(() => {
-    const v = vid.current;
-    if (!v) return;
-    if (active && !paused) { v.play().catch(() => setPaused(true)); recordViewOnce(post.id); }
-    else v.pause();
-    if (!active) { v.currentTime = 0; setPaused(false); }
-  }, [active, paused, post.id]);
+  useEffect(() => { if (active) recordViewOnce(post.id); else setPaused(false); }, [active, post.id]);
+  useEffect(() => { cmd(paused ? "pauseVideo" : "playVideo"); }, [paused]);
+  useEffect(() => { cmd(muted ? "mute" : "unMute"); }, [muted]);
 
   return (
     <section ref={ref} aria-label={post.title} css={css`position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center;overflow:hidden;`}>
       <Protected enabled={post.protected === true} label="المقطع">
         <div css={css`position:relative;height:100%;aspect-ratio:9/16;max-width:100vw;`}>
-          {m && (
-            <video
-              ref={vid} src={near ? m.url : undefined} poster={m.poster} muted={muted} loop playsInline preload={active ? "auto" : near ? "metadata" : "none"}
-              controlsList="nodownload" disablePictureInPicture onClick={() => setPaused((p) => !p)}
-              css={css`width:100%;height:100%;object-fit:cover;background:#000;`}
-            />
+          {m && near && <img src={ytPoster(m.yt!)} alt="" css={css`position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;`} />}
+          {m && active && (
+            // يُركَّب المشغّل للمقطع الظاهر فقط: الخروج منه يوقفه ويحرر الذاكرة
+            <iframe ref={frame} src={ytEmbed(m.yt!, { autoplay: true, mute: true, loop: true }) + "&controls=0&disablekb=1&fs=0"} title={post.title}
+              allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin"
+              onLoad={() => { cmd(muted ? "mute" : "unMute"); }}
+              css={css`position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;`} />
           )}
-          {paused && <span aria-hidden css={css`position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#fff;font-size:3rem;opacity:.85;`}>▶</span>}
+          <button onClick={() => setPaused((p) => !p)} aria-label={paused ? "تشغيل" : "إيقاف مؤقت"} css={css`position:absolute;inset:0;border:0;background:none;`} />
+          {paused && <span aria-hidden css={css`position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#fff;opacity:.9;`}><Play size={56} fill="currentColor" /></span>}
         </div>
       </Protected>
       <div css={css`position:absolute;inset-inline:0;bottom:0;padding:60px 16px 18px;background:linear-gradient(to top, rgba(0,0,0,.75), transparent);color:#fff;display:flex;align-items:flex-end;gap:12px;pointer-events:none;`}>

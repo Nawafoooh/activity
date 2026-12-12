@@ -1,8 +1,9 @@
 import { css } from "@emotion/react";
 import { useEffect, useState } from "react";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
-import { errorMessage } from "../lib/api";
+import { auditedBatch, errorMessage } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { CAP_LABEL, DEFAULT_PERMISSIONS, ROLE_LABEL } from "../lib/roles";
 import { DEFAULT_GENERAL, type GeneralSettings } from "../lib/settings";
 import { Button, Field, inputCss, Skeleton, useToast } from "../components/ui";
@@ -13,6 +14,7 @@ import type { Capability } from "../lib/types";
 const EDITABLE_ROLES = ["teacher", "activity_lead"] as const;
 
 export default function SettingsPage() {
+  const { user } = useAuth();
   const toast = useToast();
   const [general, setGeneral] = useState<GeneralSettings | null>(null);
   const [perms, setPerms] = useState<Record<string, Capability[]> | null>(null);
@@ -31,9 +33,13 @@ export default function SettingsPage() {
   async function save() {
     setBusy(true);
     try {
-      await setDoc(doc(db, "school_settings/general"), general!);
-      await setDoc(doc(db, "school_settings/permissions"), { roles: perms! });
-      await setDoc(doc(db, "school_settings/moderation"), { blockedWords: words.split(/\n|،|,/).map((w) => w.trim()).filter(Boolean).slice(0, 500) });
+      // الكلمات المحظورة تُفحص في قواعد الأمان كتعبير نمطي، فنزيل الرموز الخاصة
+      const blockedWords = [...new Set(words.split(/\n|،|,/).map((w) => w.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "")).filter(Boolean))].slice(0, 300);
+      const { b, auditRef } = auditedBatch(user!.uid, "settings.update", "school_settings");
+      b.set(doc(db, "school_settings/general"), { ...general!, auditRef });
+      b.set(doc(db, "school_settings/permissions"), { roles: perms!, auditRef });
+      b.set(doc(db, "school_settings/moderation"), { blockedWords, auditRef });
+      await b.commit();
       toast("حُفظت الإعدادات.");
     } catch (e) { toast(errorMessage(e), "error"); }
     finally { setBusy(false); }

@@ -1,198 +1,534 @@
 rules_version = '2';
 
 // =====================================================================
-// المجتمع الرقمي – المنذر | قواعد أمان Cloud Firestore
-// المبدأ: كل شيء ممنوع ما لم يُسمح به صراحة. الواجهة لا تُعد حماية.
-// العمليات الحساسة (التعليقات، الإعجابات، المشاهدات، المسابقات، الحسابات)
-// تتم عبر Cloud Functions فقط (Admin SDK)، والعميل ممنوع من كتابتها مباشرة.
+// المجتمع الرقمي – المنذر | قواعد أمان Cloud Firestore (الخطة المجانية Spark)
+//
+// لا توجد دوال خادم: هذه القواعد هي الخادم. كل كتابة من المتصفح تُفحص هنا،
+// والواجهة لا تُعد حماية. المبدأ: كل شيء ممنوع ما لم يُسمح به صراحة.
+//
+// أنماط مستخدمة:
+// - الدور والحالة من users/{uid} (لا Custom Claims بلا Admin SDK).
+// - العدادات (إعجاب/تعليق/مشاهدة/مشاركة) لا تتغير إلا ±1 مع إثبات الوثيقة
+//   المقابلة في نفس الدفعة عبر getAfter()/existsAfter().
+// - حدود المعدل في rate/{uid} تُحدَّث إجبارياً مع كل تعليق أو تفاعل.
+// - العمليات الإدارية الحساسة تحمل auditRef يشير إلى سجل تدقيق أُنشئ في نفس
+//   الدفعة باسم المنفذ — لا يمكن تنفيذها دون ترك أثر.
 // =====================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- هوية وصلاحيات ----------
+    function path(c, id) { return /databases/$(database)/documents/$(c)/$(id); }
     function signedIn() { return request.auth != null; }
     function uid() { return request.auth.uid; }
-    function role() { return signedIn() && ('role' in request.auth.token) ? request.auth.token.role : 'visitor'; }
-    function suspended() { return signedIn() && request.auth.token.get('suspended', false) == true; }
-    function member() { return signedIn() && !suspended() && role() in ['student','teacher','activity_lead','principal','sysadmin']; }
-    function staff() { return member() && role() in ['teacher','activity_lead','principal','sysadmin']; }
-    function superAdmin() { return member() && role() in ['principal','sysadmin']; }
+    function userDoc() { return path('users', request.auth.uid); }
+    function me() { return get(userDoc()).data; }
+    function hasProfile() { return signedIn() && exists(userDoc()); }
+    function member() { return hasProfile() && me().status == 'active'; }
+    function role() { return member() ? me().role : 'visitor'; }
+    function staff() { return member() && me().role in ['teacher','activity_lead','principal','sysadmin']; }
+    function superAdmin() { return member() && me().role in ['principal','sysadmin']; }
+    function sysadmin() { return member() && me().role == 'sysadmin'; }
 
-    // صلاحيات قابلة للتخصيص من لوحة الإدارة: school_settings/permissions.roles.<role> = [caps]
-    function capsDoc() { return get(/databases/$(database)/documents/school_settings/permissions); }
+    // صلاحيات قابلة للتخصيص: school_settings/permissions.roles.<role> = [caps]
     function can(cap) {
-      return superAdmin() || (staff() && cap in capsDoc().data.roles.get(role(), []));
+      return superAdmin()
+        || (staff() && cap in get(path('school_settings', 'permissions')).data.roles.get(me().role, []));
+    }
+    function settings() { return get(path('school_settings', 'general')).data; }
+
+    function d() { return request.resource.data; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function unchanged(fields) { return !changed().hasAny(fields); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function today() { return int(request.time.toMillis() / 86400000); }
+    function roleLabelOk(r, l) {
+      return (r == 'student' && l == 'طالب') || (r == 'teacher' && l == 'معلم')
+        || (r == 'activity_lead' && l == 'رائد النشاط') || (r == 'principal' && l == 'مدير المدرسة')
+        || (r == 'sysadmin' && l == 'مدير النظام');
     }
 
-    function onlyKeys(allowed) { return request.resource.data.keys().hasOnly(allowed); }
-    function unchanged(fields) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields); }
-    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    // سجل تدقيق أُنشئ في نفس الدفعة باسم المنفذ الحالي
+    function audited() {
+      return d().get('auditRef', null) is string
+        && getAfter(path('audit_logs', d().auditRef)).data.actorUid == uid()
+        && getAfter(path('audit_logs', d().auditRef)).data.at == request.time;
+    }
+
+    // ---------- سجل التدقيق: إضافة فقط، لا تعديل ولا حذف ----------
+    match /audit_logs/{logId} {
+      allow read: if superAdmin();
+      allow create: if member()
+        && d().keys().hasOnly(['actorUid','action','target','details','at'])
+        && d().actorUid == uid()
+        && d().at == request.time
+        && str(d().action, 3, 60)
+        && str(d().target, 1, 200)
+        && (!('details' in d()) || d().details is map);
+      allow update, delete: if false;
+    }
 
     // ---------- الإعدادات ----------
     match /school_settings/{docId} {
       allow read: if docId in ['general', 'public'] || staff();
-      allow write: if superAdmin();
+      allow create, update: if superAdmin() && audited();
+      allow delete: if false;
     }
 
     // ---------- التصنيفات ----------
     match /categories/{catId} {
       allow read: if true;
       allow create, update: if can('categories.manage')
-        && str(request.resource.data.name, 2, 40)
-        && request.resource.data.kind in ['post','gallery','article','competition'];
+        && str(d().name, 2, 40)
+        && d().kind in ['post','gallery','article','competition'];
       allow delete: if can('categories.manage');
     }
 
-    // ---------- المستخدمون (ملف عام بلا أي بيانات تواصل) ----------
-    // الإنشاء والدور والحالة تتم عبر Cloud Functions فقط.
+    // ---------- المستخدمون: ملف عام بلا أي بيانات تواصل ----------
     match /users/{userId} {
-      allow read: if member() || (signedIn() && uid() == userId);
-      // المستخدم يعدل صورته الرمزية ونبذته فقط
-      allow update: if member() && uid() == userId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar', 'bio', 'updatedAt'])
-        && (!('bio' in request.resource.data) || str(request.resource.data.bio, 0, 140))
-        && (!('avatar' in request.resource.data) || str(request.resource.data.avatar, 1, 24))
-        && request.resource.data.updatedAt == request.time;
-      allow create, delete: if false;
+      function studentClaim() {
+        let sid = d().studentId;
+        let before = get(path('students', sid)).data;
+        let after = getAfter(path('students', sid)).data;
+        return userId == uid()
+          && d().keys().hasOnly(['displayName','role','grade','section','studentId','avatar','bio','badges','status','createdAt','updatedAt'])
+          && d().role == 'student' && d().status == 'active' && d().badges == [] && d().bio == ''
+          && str(d().avatar, 1, 24)
+          && d().createdAt == request.time && d().updatedAt == request.time
+          && before.claimedBy == null && before.get('active', true) == true
+          && after.claimedBy == uid()
+          && request.auth.token.email == before.username + '@students.almunthir.invalid'
+          && hashing.sha256('invite:' + after.claimProof).toHexString().lower() == before.codeHash
+          && d().displayName == before.fullName && d().grade == before.grade && d().section == before.section
+          && (settings().get('requireGuardianConsent', false) != true || before.get('guardianConsent', false) == true);
+      }
+      function staffCreate() {
+        return superAdmin() && audited() && userId != uid()
+          && d().keys().hasOnly(['displayName','role','title','avatar','bio','badges','status','createdAt','updatedAt','auditRef'])
+          && d().role in ['teacher','activity_lead','principal','sysadmin']
+          && (d().role != 'sysadmin' || sysadmin())
+          && str(d().displayName, 3, 80) && str(d().title, 0, 60)
+          && d().status == 'active' && d().badges == []
+          && d().createdAt == request.time;
+      }
+      // تعديل الدور: الإدارة العليا فقط، لا تحويل من/إلى طالب، لا تعديل للذات
+      function roleChange() {
+        return superAdmin() && audited() && userId != uid()
+          && changed().hasOnly(['role','title','updatedAt','auditRef'])
+          && resource.data.role != 'student' && d().role in ['teacher','activity_lead','principal','sysadmin']
+          && ((resource.data.role != 'sysadmin' && d().role != 'sysadmin') || sysadmin());
+      }
+      // الإيقاف/التفعيل/الإحالة: الطلاب لمن يملك users.manage، المنسوبون للإدارة العليا
+      function statusChange() {
+        return can('users.manage') && audited() && userId != uid()
+          && changed().hasOnly(['status','updatedAt','auditRef'])
+          && d().status in ['active','suspended','retired']
+          && (resource.data.role == 'student' || superAdmin())
+          && (resource.data.role != 'sysadmin' || sysadmin());
+      }
 
-      // إشعارات المستخدم (تكتبها الدوال)، يستطيع تعليمها كمقروءة فقط
+      allow read: if member() || (signedIn() && uid() == userId);
+      allow create: if (signedIn() && studentClaim()) || staffCreate();
+      allow update: if (
+          member() && uid() == userId
+          && changed().hasOnly(['avatar', 'bio', 'updatedAt'])
+          && str(d().bio, 0, 140) && str(d().avatar, 1, 24)
+        ) || roleChange() || statusChange();
+      allow delete: if false;
+
+      // إشعارات المستخدم: يكتبها الطاقم، وصاحبها يعلّمها كمقروءة أو يحذفها
       match /notifications/{nId} {
         allow read: if signedIn() && uid() == userId;
-        allow update: if signedIn() && uid() == userId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        allow create: if staff()
+          && d().keys().hasOnly(['kind','title','body','link','read','createdAt','by'])
+          && d().kind in ['comment_approved','winner','achievement','general']
+          && str(d().title, 2, 80) && str(d().body, 0, 160) && str(d().link, 1, 120)
+          && d().read == false && d().by == uid() && d().createdAt == request.time;
+        allow update: if signedIn() && uid() == userId && changed().hasOnly(['read']);
         allow delete: if signedIn() && uid() == userId;
-        allow create: if false;
       }
     }
 
-    // ---------- سجل الطلاب المعتمد (أرقام الجوالات هنا فقط) ----------
-    match /students/{studentId} {
-      allow read: if can('users.manage');
-      allow update: if can('users.manage') && unchanged(['claimedBy', 'codeHash', 'claimedAt']);
-      allow delete: if can('users.manage') && resource.data.claimedBy == null;
-      allow create: if false; // الاستيراد عبر دالة importStudents لتوليد رموز التسجيل
+    // ---------- أسماء دخول الطلاب: قراءة وثيقة بعينها فقط، بلا سرد ----------
+    // تحمل الاسم والصف ليُنشئ الطالب ملفه مطابقاً للسجل؛ رمز التفعيل وبصمته لا يظهران هنا.
+    match /usernames/{username} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if can('users.manage') && d().keys().hasOnly(['studentId','fullName','grade','section']) && d().studentId is string
+        && username.matches('^[a-z0-9]{6,12}$');
+      allow delete: if can('users.manage');
     }
 
-    // ---------- المعلمون والطاقم ----------
+    // ---------- سجل الطلاب المعتمد (لا أرقام جوالات إطلاقاً) ----------
+    match /students/{studentId} {
+      function shapeOk() {
+        return d().keys().hasOnly(['fullName','grade','section','username','codeHash','guardianConsent','active',
+               'claimedBy','claimedAt','claimProof','createdAt','updatedAt','auditRef'])
+          && str(d().fullName, 5, 80) && d().grade in ['1','2','3'] && d().section.matches('^[0-9]{1,2}$')
+          && d().username.matches('^[a-z0-9]{6,12}$') && d().codeHash.matches('^[0-9a-f]{64}$')
+          && d().guardianConsent is bool;
+      }
+      function claim() {
+        return signedIn()
+          && changed().hasOnly(['claimedBy','claimedAt','claimProof'])
+          && resource.data.claimedBy == null && resource.data.get('active', true) == true
+          && d().claimedBy == uid() && d().claimedAt == request.time
+          && request.auth.token.email == resource.data.username + '@students.almunthir.invalid'
+          && hashing.sha256('invite:' + d().claimProof).toHexString().lower() == resource.data.codeHash
+          && getAfter(userDoc()).data.studentId == studentId;
+      }
+      allow read: if can('users.manage');
+      allow create: if can('users.manage') && audited() && shapeOk()
+        && d().claimedBy == null && d().claimProof == null;
+      allow update: if claim() || (
+          can('users.manage') && audited() && shapeOk()
+          // الإدارة لا تربط حساباً بنفسها؛ يمكنها فقط فك الربط عند إعادة الإصدار
+          && (d().claimedBy == resource.data.claimedBy || d().claimedBy == null)
+          && (d().claimProof == resource.data.claimProof || d().claimProof == null)
+        );
+      allow delete: if can('users.manage') && resource.data.claimedBy == null;
+    }
+
+    // ---------- دليل المنسوبين (البريد للطاقم فقط) ----------
     match /teachers/{teacherId} {
       allow read: if staff();
-      allow write: if false; // عبر الدوال
+      allow create, update: if superAdmin()
+        && d().keys().hasOnly(['email','displayName','role','title','createdBy','createdAt'])
+        && d().createdBy == uid();
+      allow delete: if false;
+    }
+
+    // ---------- الوسائط: الصور مضغوطة داخل القاعدة وتحميها نفس الصلاحيات ----------
+    match /media/{mediaId} {
+      allow get: if resource.data.visibility == 'public' || member();
+      allow list: if false;
+      allow create: if (can('post.create') || can('competition.manage'))
+        && d().keys().hasOnly(['bin','mime','w','h','ownerId','visibility','createdAt'])
+        && d().bin is bytes && d().bin.size() > 0 && d().bin.size() <= 950000
+        && d().mime in ['image/webp','image/jpeg','image/png','image/avif']
+        && d().w is int && d().h is int
+        && d().ownerId == uid() && d().visibility in ['public','members']
+        && d().createdAt == request.time;
+      allow update: if signedIn() && (resource.data.ownerId == uid() || can('post.manage_all'))
+        && changed().hasOnly(['visibility']) && d().visibility in ['public','members'];
+      allow delete: if signedIn() && (resource.data.ownerId == uid() || can('post.manage_all'));
     }
 
     // ---------- المنشورات (كل أنواع المحتوى) ----------
     match /posts/{postId} {
-      // الجدولة: المنشور المجدول حالته 'scheduled' وتحوّله الدالة publishScheduled إلى 'published' عند حلول موعده
-      function isPublished(d) { return d.status == 'published'; }
-      function visible(d) { return d.visibility == 'public' || member(); }
-      function isAuthor(d) { return signedIn() && d.authorId == uid(); }
+      function isPublished(p) { return p.status == 'published'; }
+      function visible(p) { return p.visibility == 'public' || member(); }
+      function isAuthor(p) { return signedIn() && p.authorId == uid(); }
+      function cdiff() { return d().counts.diff(resource.data.counts).affectedKeys(); }
+      function liveForMember() { return member() && isPublished(resource.data) && visible(resource.data); }
 
-      function validShape(d) {
-        return d.type in ['news','announcement','photo','album','video','article','discussion','achievement','competition']
-          && str(d.title, 0, 140)
-          && d.body is string && d.body.size() <= 20000
-          && d.status in ['draft','pending','scheduled','published','rejected','archived']
-          && d.visibility in ['public','members']
-          && d.publishAt is timestamp
-          && d.media is list && d.media.size() <= 20
-          && (!('blocks' in d) || (d.blocks is list && d.blocks.size() <= 200));
+      function competitionShape(c) {
+        return c.keys().hasOnly(['kind','topic','question','options','startsAt','endsAt','daily','entriesCount','tally','winners','announced','revealedAnswer'])
+          && c.kind in ['quiz','poll','challenge']
+          && c.topic in ['general','cultural','english','science','daily']
+          && str(c.question, 2, 500)
+          && c.options is list && c.options.size() <= 6
+          && (c.kind == 'challenge' || c.options.size() >= 2)
+          && c.startsAt is timestamp && c.endsAt is timestamp && c.endsAt > c.startsAt
+          && c.daily is bool && c.entriesCount is int
+          && (c.tally == null || c.tally is map) && c.winners is list && c.announced is bool;
       }
-      function validPost(d) {
-        return validShape(d) && d.authorId == uid() && !('competition' in d)
-          && d.keys().hasOnly(['type','title','body','excerpt','blocks','media','categoryId','status','visibility','publishAt',
+      function validShape(p) {
+        return p.type in ['news','announcement','photo','album','video','article','discussion','achievement','competition']
+          && str(p.title, 0, 140)
+          && p.body is string && p.body.size() <= 20000
+          && p.status in ['draft','pending','scheduled','published','rejected','archived']
+          && p.visibility in ['public','members']
+          && p.publishAt is timestamp
+          && p.media is list && p.media.size() <= 20
+          && (!('blocks' in p) || (p.blocks is list && p.blocks.size() <= 200))
+          && ((p.type == 'competition' && competitionShape(p.competition)) || (p.type != 'competition' && !('competition' in p)));
+      }
+      function validNew(p) {
+        return validShape(p) && p.authorId == uid()
+          && p.keys().hasOnly(['type','title','body','excerpt','blocks','media','categoryId','status','visibility','publishAt',
                'createdAt','updatedAt','authorId','authorName','authorRole','authorRoleLabel','counts','featured',
-               'allowComments','protected','readMinutes','reviewedBy','reviewedAt','reviewNote'])
-          // اسم الناشر وصفته يجب أن يطابقا ملفه الحقيقي — يمنع انتحال صفة المدير مثلاً
-          && d.authorRole == role()
-          && d.authorName == get(/databases/$(database)/documents/users/$(uid())).data.displayName;
+               'allowComments','protected','readMinutes','reviewedBy','reviewedAt','reviewNote','competition','auditRef'])
+          // اسم الناشر وصفته يطابقان ملفه الحقيقي — يمنع انتحال صفة المدير مثلاً
+          && p.authorRole == me().role
+          // الصفة: اسم الدور، أو المسمى الرسمي الذي تحدده الإدارة العليا في ملفه (مثل: معلم العلوم)
+          && (roleLabelOk(p.authorRole, p.authorRoleLabel) || (me().get('title', '') != '' && p.authorRoleLabel == me().get('title', '')))
+          && p.authorName == me().displayName;
+      }
+      function mayCreateType(p) {
+        return (p.type == 'competition' && can('competition.manage')) || (p.type != 'competition' && can('post.create'));
       }
       // من لا يملك صلاحية النشر المباشر يرسل للمراجعة فقط
-      function statusAllowed(d) {
-        return can('post.publish') || d.status in ['draft','pending'];
+      function statusAllowed(p) {
+        return can('post.publish') || (p.type == 'competition' && can('competition.manage')) || p.status in ['draft','pending'];
+      }
+      // بعد بدء المشاركات لا تتغير أسئلة المسابقة وخياراتها
+      function competitionEditOk() {
+        return resource.data.type != 'competition'
+          || (can('competition.manage')
+              && d().competition.entriesCount == resource.data.competition.entriesCount
+              && d().competition.tally == resource.data.competition.tally
+              && (resource.data.competition.entriesCount == 0
+                  || (d().competition.kind == resource.data.competition.kind && d().competition.options == resource.data.competition.options)));
+      }
+
+      // ---- تحديثات الأعضاء المثبتة (عدادات فقط) ----
+      function likeChange() {
+        let rid = path('reactions', postId + '_' + uid());
+        return changed().hasOnly(['counts']) && cdiff().hasOnly(['likes'])
+          && ((d().counts.likes == resource.data.counts.likes + 1 && !exists(rid) && existsAfter(rid))
+            || (d().counts.likes == resource.data.counts.likes - 1 && exists(rid) && !existsAfter(rid)));
+      }
+      function viewChange() {
+        let vid = path('post_views', postId + '_' + uid());
+        return changed().hasOnly(['counts']) && cdiff().hasOnly(['views'])
+          && d().counts.views == resource.data.counts.views + 1 && !exists(vid) && existsAfter(vid);
+      }
+      function commentChange() {
+        let cid = path('comments', d().lastCommentId);
+        let wasApproved = exists(cid) && get(cid).data.status == 'approved';
+        let isApproved = existsAfter(cid) && getAfter(cid).data.status == 'approved';
+        return changed().hasOnly(['counts','lastCommentId']) && cdiff().hasOnly(['comments'])
+          && getAfter(cid).data.postId == postId
+          && ((d().counts.comments == resource.data.counts.comments + 1 && !wasApproved && isApproved)
+            || (d().counts.comments == resource.data.counts.comments - 1 && wasApproved && !isApproved));
+      }
+      function entryChange() {
+        let eid = path('competition_entries', postId + '_' + uid());
+        let c0 = resource.data.competition;
+        let c1 = d().competition;
+        return resource.data.type == 'competition'
+          && changed().hasOnly(['competition'])
+          && c1.diff(c0).affectedKeys().hasOnly(['entriesCount','tally'])
+          && c1.entriesCount == c0.entriesCount + 1
+          && !exists(eid) && existsAfter(eid)
+          && ((c0.kind != 'poll' && c1.tally == c0.tally)
+            || (c0.kind == 'poll'
+                && c1.tally.diff(c0.tally).affectedKeys().hasOnly([getAfter(eid).data.answer])
+                && c1.tally[getAfter(eid).data.answer] == c0.tally.get(getAfter(eid).data.answer, 0) + 1));
+      }
+      // المنشور المجدول ينشره أول عضو يفتح المنصة بعد حلول موعده
+      function publishDue() {
+        return member() && resource.data.status == 'scheduled' && resource.data.publishAt <= request.time
+          && changed().hasOnly(['status']) && d().status == 'published';
+      }
+      // إعلان نتائج المسابقة
+      function announce() {
+        return resource.data.type == 'competition' && can('competition.manage') && audited()
+          && changed().hasOnly(['competition','updatedAt','auditRef'])
+          && d().competition.diff(resource.data.competition).affectedKeys().hasOnly(['winners','announced','revealedAnswer'])
+          && d().competition.winners is list && d().competition.winners.size() <= 10
+          && request.time > resource.data.competition.endsAt;
       }
 
       allow get: if (isPublished(resource.data) && visible(resource.data))
-        || isAuthor(resource.data) || can('post.publish') || can('post.manage_all');
+        || isAuthor(resource.data) || can('post.publish') || can('post.manage_all')
+        || (resource.data.type == 'competition' && can('competition.manage'));
       allow list: if (resource.data.status == 'published' && visible(resource.data))
         || isAuthor(resource.data) || can('post.publish') || can('post.manage_all');
 
-      allow create: if can('post.create')
-        && validPost(request.resource.data)
-        && statusAllowed(request.resource.data)
-        && request.resource.data.counts == {'likes': 0, 'comments': 0, 'views': 0}
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.type != 'competition'; // منشورات المسابقات تنشئها الدالة saveCompetition
+      allow create: if mayCreateType(d())
+        && validNew(d())
+        && statusAllowed(d())
+        && d().counts == {'likes': 0, 'comments': 0, 'views': 0}
+        && d().createdAt == request.time && d().updatedAt == request.time
+        && (d().type != 'competition' || (d().competition.entriesCount == 0 && d().competition.winners == [] && d().competition.announced == false));
 
-      allow update: if (
-          // صاحب المنشور يعدل ما لم يُنشر أو ما يملك صلاحية نشره
-          (isAuthor(resource.data) && can('post.create') && statusAllowed(request.resource.data))
-          || can('post.manage_all')
-          || (can('post.publish') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','reviewNote','publishAt','featured','updatedAt']))
-        )
-        && validShape(request.resource.data)
-        && unchanged(['counts', 'createdAt', 'authorId', 'authorName', 'authorRole', 'authorRoleLabel', 'competition'])
-        && request.resource.data.updatedAt == request.time
-        && request.resource.data.status in ['draft','pending','scheduled','published','rejected','archived'];
+      allow update: if (liveForMember() && (likeChange() || viewChange() || commentChange() || entryChange()))
+        || publishDue()
+        || announce()
+        || (
+          (
+            // صاحب المنشور يعدل ما لم يُنشر أو ما يملك صلاحية نشره
+            (isAuthor(resource.data) && mayCreateType(resource.data) && statusAllowed(d()))
+            || can('post.manage_all')
+            || (can('post.publish') && audited()
+                && changed().hasOnly(['status','reviewedBy','reviewedAt','reviewNote','publishAt','featured','updatedAt','auditRef']))
+          )
+          && validShape(d())
+          && unchanged(['counts', 'createdAt', 'authorId', 'authorName', 'authorRole', 'authorRoleLabel', 'lastCommentId'])
+          && competitionEditOk()
+          && d().updatedAt == request.time
+        );
 
       allow delete: if can('post.manage_all') || (isAuthor(resource.data) && resource.data.status in ['draft','pending','rejected']);
     }
 
-    // ---------- التعليقات: إنشاء عبر الدالة submitComment فقط ----------
+    // ---------- قائمة النشر المجدول (معرّف + موعد فقط) ----------
+    match /schedule/{postId} {
+      allow read: if member();
+      allow create, update: if (can('post.publish') || can('competition.manage'))
+        && d().keys().hasOnly(['publishAt']) && d().publishAt is timestamp;
+      allow delete: if member() && (resource.data.publishAt <= request.time || can('post.publish'));
+    }
+
+    // ---------- حدود المعدل: تُحدَّث إجبارياً مع كل تعليق أو تفاعل ----------
+    match /rate/{userId} {
+      function prev(k, def) { return resource == null ? def : resource.data.get(k, def); }
+      // تعليق كل 15 ثانية على الأكثر، و40 يومياً
+      function commentOk() {
+        return (d().get('cAt', null) == prev('cAt', null) && d().get('cDay', -1) == prev('cDay', -1) && d().get('cN', 0) == prev('cN', 0))
+          || (d().cAt == request.time
+              && (prev('cAt', null) == null || prev('cAt', null) + duration.value(15, 's') <= request.time)
+              && d().cDay == today()
+              && d().cN == (prev('cDay', -1) == today() ? prev('cN', 0) + 1 : 1)
+              && d().cN <= 40);
+      }
+      // تفاعل كل ثانية على الأكثر، و300 يومياً
+      function reactOk() {
+        return (d().get('rAt', null) == prev('rAt', null) && d().get('rDay', -1) == prev('rDay', -1) && d().get('rN', 0) == prev('rN', 0))
+          || (d().rAt == request.time
+              && (prev('rAt', null) == null || prev('rAt', null) + duration.value(1, 's') <= request.time)
+              && d().rDay == today()
+              && d().rN == (prev('rDay', -1) == today() ? prev('rN', 0) + 1 : 1)
+              && d().rN <= 300);
+      }
+      allow read: if signedIn() && uid() == userId;
+      allow create, update: if member() && uid() == userId
+        && d().keys().hasOnly(['cAt','cDay','cN','rAt','rDay','rN'])
+        && commentOk() && reactOk();
+      allow delete: if false;
+    }
+
+    // ---------- التعليقات ----------
     match /comments/{commentId} {
+      function clean(t) {
+        let s = t.lower();
+        return !s.matches('(?s).*(https?://|www\\.|[a-z0-9-]+\\.(com|net|org|sa|me|ly|io|gg|co|app|link|xyz|tv|info)\\b).*')
+          && !s.matches('(?s).*([0-9٠-٩][0-9٠-٩ -]{7,}[0-9٠-٩]).*')
+          && !s.matches('(?s).*@[a-z0-9_.]{3,}.*');
+      }
+      function notBlocked(t) {
+        let words = get(path('school_settings', 'moderation')).data.get('blockedWords', []);
+        return words.size() == 0 || !t.lower().matches('(?s).*(' + words.join('|') + ').*');
+      }
+      function autoApprove() {
+        return can('comment.moderate')
+          || (staff() && settings().get('staffCommentsAutoApprove', true) != false)
+          || settings().get('preModeration', true) == false;
+      }
+      function parentValid(pid) {
+        let p = get(path('comments', pid)).data;
+        return p.postId == d().postId && p.parentId == null && p.status == 'approved';
+      }
+      function parentOk() { return d().parentId == null || parentValid(d().parentId); }
+      function postOpen() {
+        let p = get(path('posts', d().postId)).data;
+        return p.status == 'published' && p.get('allowComments', true) != false
+          && (p.visibility == 'public' || member());
+      }
+
       allow read: if (member() && resource.data.status == 'approved')
         || (signedIn() && resource.data.authorId == uid())
         || can('comment.moderate');
-      allow write: if false;
+
+      allow create: if member()
+        && d().keys().hasOnly(['postId','parentId','authorId','authorName','authorRole','authorRoleLabel','authorClass','authorAvatar','body','status','createdAt'])
+        && d().authorId == uid()
+        && d().authorName == me().displayName && d().authorRole == me().role
+        && roleLabelOk(d().authorRole, d().authorRoleLabel)
+        && d().authorAvatar == me().get('avatar', null)
+        && d().authorClass == (me().role == 'student' ? me().grade + '/' + me().section : null)
+        && str(d().body, 1, 600)
+        && (staff() || clean(d().body))
+        && notBlocked(d().body)
+        && postOpen() && parentOk()
+        && ((d().status == 'approved' && autoApprove()) || d().status == 'pending')
+        && d().createdAt == request.time
+        && getAfter(path('rate', uid())).data.cAt == request.time;
+
+      allow update: if can('comment.moderate') && audited()
+        && changed().hasOnly(['status','moderatedBy','moderatedAt','auditRef'])
+        && d().status in ['approved','rejected','removed']
+        && d().moderatedBy == uid() && d().moderatedAt == request.time;
+      allow delete: if false;
     }
 
-    // ---------- التفاعلات والمشاهدات: عبر الدوال فقط ----------
+    // ---------- الإعجابات: وثيقة واحدة لكل عضو ومنشور ----------
     match /reactions/{reactionId} {
-      allow read: if signedIn() && resource.data.uid == uid();
-      allow write: if false;
+      function rateTouched() { return getAfter(path('rate', uid())).data.rAt == request.time; }
+      function counted(delta) {
+        let p = path('posts', reactionId.split('_')[0]);
+        return getAfter(p).data.counts.likes == get(p).data.counts.likes + delta;
+      }
+      allow get: if signedIn() && resource.data.uid == uid();
+      allow list: if false;
+      allow create: if member()
+        && reactionId == d().postId + '_' + uid()
+        && d().keys().hasOnly(['postId','uid','createdAt']) && d().uid == uid() && d().createdAt == request.time
+        && rateTouched() && counted(1);
+      allow delete: if member() && resource.data.uid == uid() && rateTouched() && counted(-1);
     }
-    match /post_views/{viewId} { allow read, write: if false; }
-    match /rate_limits/{key} { allow read, write: if false; }
 
-    // ---------- المسابقات (مفاتيح الإجابات خاصة) ----------
+    // ---------- المشاهدات: مرة لكل عضو ومنشور ----------
+    match /post_views/{viewId} {
+      allow get: if signedIn() && resource.data.uid == uid();
+      allow list: if false;
+      allow create: if member()
+        && viewId == d().postId + '_' + uid()
+        && d().keys().hasOnly(['postId','uid','at']) && d().uid == uid() && d().at == request.time
+        && getAfter(path('posts', d().postId)).data.counts.views == get(path('posts', d().postId)).data.counts.views + 1;
+      allow update, delete: if false;
+    }
+
+    // ---------- المسابقات: مفتاح الإجابة سري لمديري المسابقات ----------
     match /competitions/{compId} {
       allow read: if can('competition.manage');
-      allow write: if false; // عبر saveCompetition لمنع تسرب مفتاح الإجابة
+      allow create, update: if can('competition.manage')
+        && d().keys().hasOnly(['answerKey','updatedBy','updatedAt'])
+        && d().updatedBy == uid() && d().updatedAt == request.time;
+      allow delete: if can('competition.manage');
     }
+
     match /competition_entries/{entryId} {
+      function windowOk(c) { return request.time >= c.startsAt && request.time <= c.endsAt; }
+      function answerOk(c) {
+        return (c.kind == 'challenge' && str(d().answer, 1, 1000))
+          || (c.kind != 'challenge' && d().answer is string && d().answer.matches('^o[1-6]$')
+              && int(d().answer[1:2]) <= c.options.size());
+      }
       allow read: if (signedIn() && resource.data.uid == uid()) || can('competition.manage');
-      allow write: if false;
+      allow create: if member()
+        && entryId == d().postId + '_' + uid()
+        && d().keys().hasOnly(['postId','uid','name','role','className','answer','createdAt'])
+        && d().uid == uid() && d().name == me().displayName && d().role == me().role
+        && d().className == (me().role == 'student' ? me().grade + '/' + me().section : null)
+        && d().createdAt == request.time
+        && get(path('posts', d().postId)).data.type == 'competition'
+        && get(path('posts', d().postId)).data.status == 'published'
+        && windowOk(get(path('posts', d().postId)).data.competition)
+        && answerOk(get(path('posts', d().postId)).data.competition)
+        && getAfter(path('posts', d().postId)).data.competition.entriesCount
+             == get(path('posts', d().postId)).data.competition.entriesCount + 1;
+      allow update, delete: if false;
     }
 
     // ---------- لوحة التميز والشارات ----------
     match /achievements/{achId} {
       allow read: if resource.data.visibility == 'public' || member();
       allow create, update: if can('achievements.manage')
-        && request.resource.data.kind in ['student_of_week','class_of_week','achievement','badge','positive']
-        && str(request.resource.data.title, 2, 120)
-        && str(request.resource.data.criteria, 2, 400)
-        && request.resource.data.visibility in ['public','members']
-        && request.resource.data.awardedBy == uid();
+        && d().kind in ['student_of_week','class_of_week','achievement','badge','positive']
+        && str(d().title, 2, 120)
+        && str(d().criteria, 2, 400)
+        && d().visibility in ['public','members']
+        && d().awardedBy == uid();
       allow delete: if can('achievements.manage');
     }
 
-    // ---------- البلاغات: عبر reportContent، قراءة للمشرفين ----------
+    // ---------- البلاغات: بلاغ واحد لكل عضو ومحتوى ----------
     match /reports/{reportId} {
       allow read: if can('comment.moderate');
+      allow create: if member()
+        && reportId == d().targetType + '_' + d().targetId + '_' + uid()
+        && d().keys().hasOnly(['targetType','targetId','postId','excerpt','reason','note','reporterId','status','createdAt'])
+        && d().targetType in ['post','comment']
+        && exists(path(d().targetType == 'post' ? 'posts' : 'comments', d().targetId))
+        && d().reason in ['inappropriate','bullying','privacy','spam','other']
+        && str(d().note, 0, 300) && str(d().excerpt, 0, 160) && d().postId is string
+        && d().reporterId == uid() && d().status == 'open' && d().createdAt == request.time;
       allow update: if can('comment.moderate')
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedBy','resolvedAt','resolution'])
-        && request.resource.data.resolvedBy == uid();
-      allow create, delete: if false;
-    }
-
-    // ---------- سجل التدقيق: للقراءة فقط من الإدارة العليا ----------
-    match /audit_logs/{logId} {
-      allow read: if superAdmin();
-      allow write: if false;
-    }
-
-    // ---------- إحصاءات مجمعة تكتبها الدوال ----------
-    match /stats/{docId} {
-      allow read: if staff();
-      allow write: if false;
+        && changed().hasOnly(['status','resolvedBy','resolvedAt','resolution'])
+        && d().resolvedBy == uid();
+      allow delete: if false;
     }
 
     match /{document=**} { allow read, write: if false; }

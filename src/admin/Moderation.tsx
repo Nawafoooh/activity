@@ -1,10 +1,10 @@
 import { css } from "@emotion/react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where, Timestamp } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where, Timestamp } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/auth";
-import { api, errorMessage } from "../lib/api";
+import { auditedBatch, errorMessage, moderateComment } from "../lib/api";
 import { fmtRelative } from "../lib/format";
 import { Button, Chip, EmptyState, ErrorState, Skeleton, useToast } from "../components/ui";
 import { AdminTitle, panel } from "./kit";
@@ -40,7 +40,7 @@ function CommentQueue() {
 
   async function decide(c: Comment, decision: "approve" | "reject") {
     setBusy(c.id);
-    try { await api.moderateComment({ commentId: c.id, decision }); setItems((xs) => xs!.filter((x) => x.id !== c.id)); toast(decision === "approve" ? "اعتُمد التعليق." : "رُفض التعليق."); }
+    try { await moderateComment(c, decision); setItems((xs) => xs!.filter((x) => x.id !== c.id)); toast(decision === "approve" ? "اعتُمد التعليق." : "رُفض التعليق."); }
     catch (e) { toast(errorMessage(e), "error"); }
     finally { setBusy(null); }
   }
@@ -75,8 +75,14 @@ function Reports() {
   async function resolve(r: Report, resolution: "removed" | "dismissed") {
     try {
       if (resolution === "removed") {
-        if (r.targetType === "comment") await api.moderateComment({ commentId: r.targetId, decision: "remove" });
-        else await updateDoc(doc(db, "posts", r.targetId), { status: "archived", reviewedBy: user!.uid, reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        if (r.targetType === "comment") {
+          const cs = await getDoc(doc(db, "comments", r.targetId));
+          if (cs.exists()) await moderateComment({ id: cs.id, ...(cs.data() as Omit<Comment, "id">) }, "remove");
+        } else {
+          const { b, auditRef } = auditedBatch(user!.uid, "post.archive", `posts/${r.targetId}`, { report: r.id });
+          b.update(doc(db, "posts", r.targetId), { status: "archived", reviewedBy: user!.uid, reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(), auditRef });
+          await b.commit();
+        }
       }
       await updateDoc(doc(db, "reports", r.id), { status: "resolved", resolution, resolvedBy: user!.uid, resolvedAt: serverTimestamp() });
       setItems((xs) => xs!.filter((x) => x.id !== r.id));

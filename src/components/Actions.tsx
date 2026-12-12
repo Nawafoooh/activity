@@ -5,7 +5,7 @@ import * as Mo from "motion/react-m";
 import { Heart, MessageCircle, Eye, Share2, Flag } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { useMyReaction } from "../lib/data";
-import { api, errorMessage } from "../lib/api";
+import { errorMessage, reportContent, toggleReaction } from "../lib/api";
 import { fmtNum } from "../lib/format";
 import { useLoginPrompt } from "./LoginPrompt";
 import { Button, Sheet, useToast } from "./ui";
@@ -13,11 +13,8 @@ import { color, radius } from "../theme/tokens";
 import type { Post } from "../lib/types";
 
 export function shareUrl(post: Pick<Post, "id">) {
-  // رابط المشاركة يمر بدالة share لعرض معاينة الخبر في واتساب وX
-  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
-  const region = import.meta.env.VITE_FUNCTIONS_REGION || "me-central2";
-  if (import.meta.env.VITE_USE_EMULATORS === "true" || !projectId) return `${location.origin}/p/${post.id}`;
-  return `https://${region}-${projectId}.cloudfunctions.net/share/p/${post.id}`;
+  // رابط مباشر للمنشور؛ معاينة واتساب وX تعرض صورة المنصة العامة
+  return `${import.meta.env.VITE_PUBLIC_URL || location.origin}/p/${post.id}`;
 }
 
 export function LikeButton({ post, dark }: { post: Post; dark?: boolean }) {
@@ -35,7 +32,7 @@ export function LikeButton({ post, dark }: { post: Post; dark?: boolean }) {
     setBusy(true);
     const was = liked;
     setLiked(!was); setDelta((d) => d + (was ? -1 : 1));
-    try { const r = await api.toggleReaction({ postId: post.id }); if (r.liked === was) { setLiked(r.liked); setDelta((d) => d + (was ? 1 : -1)); } }
+    try { await toggleReaction(post.id, was); }
     catch (e) { setLiked(was); setDelta((d) => d + (was ? 1 : -1)); toast(errorMessage(e), "error"); }
     finally { setBusy(false); }
   }
@@ -88,7 +85,7 @@ const REASONS = [
   ["inappropriate", "محتوى غير لائق"], ["bullying", "تنمر أو إساءة"], ["privacy", "يكشف معلومات خاصة"], ["spam", "إزعاج أو تكرار"], ["other", "سبب آخر"],
 ] as const;
 
-export function ReportButton({ targetType, targetId, compact }: { targetType: "post" | "comment"; targetId: string; compact?: boolean }) {
+export function ReportButton({ targetType, targetId, postId, excerpt, compact }: { targetType: "post" | "comment"; targetId: string; postId: string; excerpt: string; compact?: boolean }) {
   const { isMember } = useAuth();
   const prompt = useLoginPrompt();
   const toast = useToast();
@@ -98,7 +95,7 @@ export function ReportButton({ targetType, targetId, compact }: { targetType: "p
   const [busy, setBusy] = useState(false);
   async function send() {
     setBusy(true);
-    try { await api.reportContent({ targetType, targetId, reason, note }); toast("وصل بلاغك، شكراً لك. سيراجعه المشرفون."); setOpen(false); }
+    try { await reportContent({ targetType, targetId, postId, excerpt, reason, note }); toast("وصل بلاغك، شكراً لك. سيراجعه المشرفون."); setOpen(false); }
     catch (e) { toast(errorMessage(e), "error"); }
     finally { setBusy(false); }
   }

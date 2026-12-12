@@ -27,11 +27,13 @@ export function Me() {
 
   useEffect(() => {
     if (!user || !isMember) return;
-    getDocs(query(collection(db, "achievements"), where("studentUid", "==", user.uid), orderBy("createdAt", "desc"), limit(20)))
+    // الأوسمة مرتبطة بسجل الطالب، فتبقى له حتى لو أعيد إصدار حسابه
+    const who = profile?.studentId ? where("studentId", "==", profile.studentId) : where("studentUid", "==", user.uid);
+    getDocs(query(collection(db, "achievements"), who, orderBy("createdAt", "desc"), limit(20)))
       .then((s) => setAchs(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Achievement))).catch(() => setAchs([]));
     getDocs(query(collection(db, "comments"), where("authorId", "==", user.uid), orderBy("createdAt", "desc"), limit(10)))
       .then((s) => setMine(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Comment))).catch(() => setMine([]));
-  }, [user, isMember]);
+  }, [user, isMember, profile?.studentId]);
 
   if (loading) return <Page><Skeleton h={160} r={radius.lg} /></Page>;
   if (!user) return <Navigate to="/login?next=/me" replace />;

@@ -8,16 +8,20 @@ export type Capability =
 export type PostType = "news" | "announcement" | "photo" | "album" | "video" | "article" | "discussion" | "achievement" | "competition";
 export type PostStatus = "draft" | "pending" | "scheduled" | "published" | "rejected" | "archived";
 
+/**
+ * الصور تُحفظ مضغوطة داخل Firestore (media/{id}) وتحميها قواعد الصلاحيات نفسها.
+ * الفيديو مقطع يوتيوب (غير مدرج) يُعرض داخل المنصة.
+ */
 export interface Media {
   kind: "image" | "video";
-  url: string;
-  path: string;
-  /** نسخة 720px للجوال */
+  /** صورة: معرّف وثيقة media الأصلية (≤1280px) */
+  id?: string;
+  /** صورة: معرّف النسخة المصغرة (≤480px) للبطاقات */
   thumb?: string;
+  /** فيديو: معرّف مقطع يوتيوب */
+  yt?: string;
   w?: number;
   h?: number;
-  poster?: string;
-  duration?: number;
   alt?: string;
 }
 
@@ -25,7 +29,7 @@ export type Block =
   | { t: "p"; text: string }
   | { t: "h"; text: string }
   | { t: "q"; text: string; cite?: string }
-  | { t: "img"; url: string; path: string; caption?: string; w?: number; h?: number };
+  | { t: "img"; id: string; thumb?: string; caption?: string; w?: number; h?: number };
 
 export interface Competition {
   kind: "quiz" | "poll" | "challenge";
@@ -93,7 +97,8 @@ export interface UserProfile {
   avatar: string;
   bio?: string;
   badges: string[];
-  status: "active" | "suspended";
+  status: "active" | "suspended" | "retired";
+  studentId?: string;
 }
 
 export interface Achievement {
@@ -103,6 +108,8 @@ export interface Achievement {
   description?: string;
   criteria: string;
   studentUid?: string | null;
+  /** معرّف الطالب في السجل المعتمد — يبقى ثابتاً حتى لو أعيد إصدار حسابه */
+  studentId?: string | null;
   studentName?: string | null;
   className?: string | null;
   badge?: string | null;

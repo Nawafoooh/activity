@@ -11,23 +11,21 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const require = createRequire(path.join(__dirname, "../functions/package.json"));
+const require = createRequire(path.join(__dirname, "../package.json"));
 const PROJECT = "demo-almunthir";
 process.env.FIRESTORE_EMULATOR_HOST ??= "127.0.0.1:8080";
 process.env.FIREBASE_AUTH_EMULATOR_HOST ??= "127.0.0.1:9099";
-process.env.FIREBASE_STORAGE_EMULATOR_HOST ??= "127.0.0.1:9199";
 process.env.GCLOUD_PROJECT = PROJECT;
 
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
-const { getStorage } = require("firebase-admin/storage");
-initializeApp({ projectId: PROJECT, storageBucket: `${PROJECT}.appspot.com` });
-const db = getFirestore(), auth = getAuth(), bucket = getStorage().bucket();
+initializeApp({ projectId: PROJECT });
+const db = getFirestore(), auth = getAuth();
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
-const studentId = (phone) => "s_" + sha("student:" + phone).slice(0, 24);
-const codeHash = (code, phone) => sha(`invite:${code}:${phone}`);
+const codeHash = (code) => sha(`invite:${code}`);
+const STUDENT_DOMAIN = "students.almunthir.invalid";
 const ago = (h) => Timestamp.fromMillis(Date.now() - h * 3600_000);
 const ahead = (h) => Timestamp.fromMillis(Date.now() + h * 3600_000);
 
@@ -68,26 +66,22 @@ async function renderImages() {
   }
   await b.close();
 }
-async function upload(local, dest, type) {
-  await bucket.upload(local, { destination: dest, metadata: { contentType: type, metadata: { firebaseStorageDownloadTokens: "seed" } } });
-  return `http://127.0.0.1:9199/v0/b/${bucket.name}/o/${encodeURIComponent(dest)}?alt=media&token=seed`;
+// الصور تُحفظ بايتات داخل Firestore كما يفعل تطبيق الإدارة (media/{id})
+let mediaN = 0;
+async function putMedia(uid, file, w, h, visibility) {
+  const id = `seed${++mediaN}`;
+  await db.doc(`media/${id}`).set({ bin: readFileSync(file), mime: "image/webp", w, h, ownerId: uid, visibility, createdAt: Timestamp.now() });
+  return id;
 }
-async function img(uid, k) {
+async function img(uid, k, visibility = "public") {
   const webp = path.join(OUT, `${k}.webp`);
-  if (!existsSync(webp)) execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(OUT, `${k}.png`), "-vf", "scale=1280:-2", "-quality", "78", webp]);
-  const small = path.join(OUT, `${k}_720.webp`);
-  if (!existsSync(small)) execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(OUT, `${k}.png`), "-vf", "scale=720:-2", "-quality", "72", small]);
-  const dest = `media/${uid}/seed_${k}.webp`;
-  return { kind: "image", url: await upload(webp, dest, "image/webp"), thumb: await upload(small, `media/${uid}/seed_${k}_720.webp`, "image/webp"), path: dest, w: 1280, h: 880, alt: `صورة تجريبية: ${k}` };
+  if (!existsSync(webp)) execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(OUT, `${k}.png`), "-vf", "scale=1280:-2", "-quality", "75", webp]);
+  const small = path.join(OUT, `${k}_480.webp`);
+  if (!existsSync(small)) execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(OUT, `${k}.png`), "-vf", "scale=480:-2", "-quality", "70", small]);
+  return { kind: "image", id: await putMedia(uid, webp, 1280, 880, visibility), thumb: await putMedia(uid, small, 480, 330, visibility), w: 1280, h: 880, alt: `صورة تجريبية: ${k}` };
 }
-async function vid(uid, k) {
-  const mp4 = path.join(OUT, `${k}.mp4`);
-  const poster = path.join(OUT, `${k}_v.webp`);
-  if (!existsSync(mp4)) execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-loop", "1", "-i", path.join(OUT, `${k}_v.png`), "-vf", "zoompan=z='min(zoom+0.0012,1.15)':d=180:s=720x1280:fps=30,format=yuv420p", "-t", "6", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-movflags", "+faststart", mp4]);
-  if (!existsSync(poster)) execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(OUT, `${k}_v.png`), "-quality", "70", poster]);
-  const dest = `media/${uid}/seed_${k}.mp4`;
-  return { kind: "video", url: await upload(mp4, dest, "video/mp4"), path: dest, poster: await upload(poster, `media/${uid}/seed_${k}_poster.webp`, "image/webp"), w: 720, h: 1280, duration: 6 };
-}
+// الفيديو مقاطع يوتيوب. في التطوير نستخدم معرّفات وهمية واضحة (لا تشير لمقاطع حقيقية)، فيظهر مكانها غلاف فارغ
+const vid = (yt) => ({ kind: "video", yt, w: 9, h: 16 });
 
 // ---------- الحسابات ----------
 const STAFF = [
@@ -97,11 +91,11 @@ const STAFF = [
   { uid: "staff-teacher", email: "teacher@demo.test", name: "أ. معلم العلوم (تجريبي)", role: "teacher", title: "معلم العلوم" },
 ];
 const STUDENTS = [
-  { uid: "stu-1", name: "طالب تجريبي أول", phone: "+966500000001", grade: "2", section: "3", code: "DEMO2345" },
-  { uid: "stu-2", name: "طالب تجريبي ثاني", phone: "+966500000002", grade: "3", section: "1", code: "DEMO3456" },
+  { uid: "stu-1", sid: "roster-1", name: "طالب تجريبي أول", username: "demo1stu", grade: "2", section: "3", code: "DEMO2345" },
+  { uid: "stu-2", sid: "roster-2", name: "طالب تجريبي ثاني", username: "demo2stu", grade: "3", section: "1", code: "DEMO3456" },
 ];
-// طالب في السجل لم يفعّل حسابه — لتجربة التسجيل: الجوال 0500000003 والرمز DEMO4567 الصف 1 الفصل 2
-const UNCLAIMED = { name: "طالب تجريبي ثالث", phone: "+966500000003", grade: "1", section: "2", code: "DEMO4567" };
+// طالب في السجل لم يفعّل حسابه — لتجربة التفعيل: اسم الدخول demo3stu والرمز DEMO4567
+const UNCLAIMED = { sid: "roster-3", name: "طالب تجريبي ثالث", username: "demo3stu", grade: "1", section: "2", code: "DEMO4567" };
 
 async function main() {
   console.log("• تصفير المحاكيات…");
@@ -113,17 +107,18 @@ async function main() {
   console.log("• الحسابات…");
   for (const s of STAFF) {
     await auth.createUser({ uid: s.uid, email: s.email, password: "demo-password", displayName: s.name }).catch(() => {});
-    await auth.setCustomUserClaims(s.uid, { role: s.role });
+    await db.doc(`teachers/${s.uid}`).set({ email: s.email, displayName: s.name, role: s.role, title: s.title, createdBy: "seed", createdAt: ago(500) });
     await db.doc(`users/${s.uid}`).set({ displayName: s.name, role: s.role, title: s.title, avatar: "", bio: "", badges: [], status: "active", createdAt: ago(500), updatedAt: ago(1) });
   }
   for (const s of STUDENTS) {
-    await auth.createUser({ uid: s.uid, phoneNumber: s.phone, displayName: s.name }).catch(() => {});
-    await auth.setCustomUserClaims(s.uid, { role: "student" });
-    const id = studentId(s.phone);
-    await db.doc(`students/${id}`).set({ fullName: s.name, phone: s.phone, grade: s.grade, section: s.section, guardianConsent: true, codeHash: codeHash(s.code, s.phone), claimedBy: s.uid, claimedAt: ago(100), active: true, createdAt: ago(200), updatedAt: ago(100) });
-    await db.doc(`users/${s.uid}`).set({ displayName: s.name, role: "student", grade: s.grade, section: s.section, studentId: id, avatar: "a2", bio: "", badges: [], status: "active", createdAt: ago(100), updatedAt: ago(1) });
+    await auth.createUser({ uid: s.uid, email: `${s.username}@${STUDENT_DOMAIN}`, password: "demo-password", displayName: s.name }).catch(() => {});
+    await db.doc(`students/${s.sid}`).set({ fullName: s.name, username: s.username, grade: s.grade, section: s.section, guardianConsent: true, codeHash: codeHash(s.code), claimedBy: s.uid, claimedAt: ago(100), claimProof: s.code, active: true, createdAt: ago(200), updatedAt: ago(100) });
+    await db.doc(`usernames/${s.username}`).set({ studentId: s.sid, fullName: s.name, grade: s.grade, section: s.section });
+    await db.doc(`users/${s.uid}`).set({ displayName: s.name, role: "student", grade: s.grade, section: s.section, studentId: s.sid, avatar: "a2", bio: "", badges: [], status: "active", createdAt: ago(100), updatedAt: ago(1) });
   }
-  await db.doc(`students/${studentId(UNCLAIMED.phone)}`).set({ fullName: UNCLAIMED.name, phone: UNCLAIMED.phone, grade: UNCLAIMED.grade, section: UNCLAIMED.section, guardianConsent: true, codeHash: codeHash(UNCLAIMED.code, UNCLAIMED.phone), claimedBy: null, claimedAt: null, active: true, createdAt: ago(200), updatedAt: ago(200) });
+  const U = UNCLAIMED;
+  await db.doc(`students/${U.sid}`).set({ fullName: U.name, username: U.username, grade: U.grade, section: U.section, guardianConsent: true, codeHash: codeHash(U.code), claimedBy: null, claimedAt: null, claimProof: null, active: true, createdAt: ago(200), updatedAt: ago(200) });
+  await db.doc(`usernames/${U.username}`).set({ studentId: U.sid, fullName: U.name, grade: U.grade, section: U.section });
 
   console.log("• الإعدادات والتصنيفات…");
   await db.doc("school_settings/general").set({ schoolName: "متوسطة المنذر بن عمرو الأنصاري", preModeration: true, requireGuardianConsent: true, staffCommentsAutoApprove: true, protectSensitive: true, blurOnHidden: true });
@@ -132,11 +127,11 @@ async function main() {
   const cats = [["activities", "الأنشطة", "gallery"], ["events", "المناسبات", "gallery"], ["trips", "الرحلات", "gallery"], ["projects", "المشاريع", "gallery"]];
   for (const [i, [id, name, kind]] of cats.entries()) await db.doc(`categories/${id}`).set({ name, kind, order: i });
 
-  console.log("• رفع الوسائط…");
+  console.log("• حفظ الصور…");
   const L = STAFF[2], T = STAFF[3], P = STAFF[0];
   const m = {};
-  for (const [k] of SCENES) m[k] = await img(L.uid, k);
-  const v1 = await vid(L.uid, "science"), v2 = await vid(L.uid, "sports"), v3 = await vid(L.uid, "robot");
+  for (const [k] of SCENES) m[k] = await img(L.uid, k, k === "trip" || k === "garden" ? "members" : "public");
+  const v1 = vid("DEMOvideo01"), v2 = vid("DEMOvideo02"), v3 = vid("DEMOvideo03");
 
   const author = (s) => ({ authorId: s.uid, authorName: s.name, authorRole: s.role, authorRoleLabel: s.title });
   const base = (h, extra) => ({ status: "published", visibility: "public", publishAt: ago(h), createdAt: ago(h), updatedAt: ago(h), counts: { likes: Math.round(40 / (h + 1)) + 3, comments: 0, views: Math.round(400 / (h + 1)) + 20 }, media: [], body: "", featured: false, allowComments: true, protected: false, categoryId: null, ...extra });
@@ -171,6 +166,7 @@ async function main() {
     pending: { type: "news", title: "منشور معلم بانتظار المراجعة", body: "مثال لمنشور أرسله معلم ولم يُعتمد بعد.", status: "pending", ...author(T), h: 1 },
     scheduled: { type: "announcement", title: "إعلان مجدول للغد", body: "يُنشر تلقائياً.", status: "scheduled", publishAt: ahead(20), ...author(L), h: 1 },
   };
+  await db.doc("schedule/scheduled").set({ publishAt: ahead(20) });
   for (const [id, { h, ...p }] of Object.entries(posts)) {
     const doc = base(h, p);
     if (p.blocks) doc.body = p.blocks.filter((b) => b.text).map((b) => b.text).join("\n\n");
@@ -202,15 +198,15 @@ async function main() {
   await cm("article", S1, "جربت الفكرة وفعلاً فرقت معي.", "pending", 2);
 
   const ach = (kind, extra) => db.collection("achievements").add({ kind, criteria: "المبادرة والمشاركة الفاعلة في الأنشطة", visibility: "public", awardedBy: L.uid, createdAt: ago(10), description: "", ...extra });
-  await ach("student_of_week", { title: "مبادرة تنظيم ركن القراءة", studentUid: S1.uid, studentName: S1.name, className: "الثاني المتوسط – فصل 3", weekOf: "الأسبوع 12" });
+  await ach("student_of_week", { title: "مبادرة تنظيم ركن القراءة", studentUid: S1.uid, studentId: S1.sid, studentName: S1.name, className: "الثاني المتوسط – فصل 3", weekOf: "الأسبوع 12" });
   await ach("class_of_week", { title: "أعلى نسبة انضباط وحضور", className: "الثالث المتوسط – فصل 1", criteria: "الالتزام والانضباط" });
-  await ach("achievement", { title: "المركز الثاني في مسابقة الروبوت", studentUid: S2.uid, studentName: S2.name, className: "الثالث المتوسط – فصل 1", criteria: "تمثيل المدرسة في مسابقة" });
+  await ach("achievement", { title: "المركز الثاني في مسابقة الروبوت", studentUid: S2.uid, studentId: S2.sid, studentName: S2.name, className: "الثالث المتوسط – فصل 1", criteria: "تمثيل المدرسة في مسابقة" });
 
-  await db.collection(`users/${S1.uid}/notifications`).add({ kind: "comment_approved", title: "تم نشر تعليقك", body: "نسوي حملة نظافة للساحة…", link: "/p/discussion", read: false, createdAt: ago(18) });
+  await db.collection(`users/${S1.uid}/notifications`).add({ kind: "comment_approved", title: "تم نشر تعليقك", body: "نسوي حملة نظافة للساحة…", link: "/p/discussion", read: false, by: L.uid, createdAt: ago(18) });
 
   console.log("\n✔ تم. حسابات التجربة:");
   console.log("  منسوبون (البريد / كلمة المرور demo-password):", STAFF.map((s) => s.email).join("، "));
-  console.log("  طالب مفعّل: الجوال 0500000001 — رمز التحقق يظهر في سجل محاكي Auth أو واجهة المحاكي");
-  console.log("  تجربة التسجيل: الجوال 0500000003، الرمز DEMO4567، الصف الأول، الفصل 2");
+  console.log("  طلاب مفعّلون: demo1stu و demo2stu / كلمة المرور demo-password");
+  console.log("  تجربة التفعيل: اسم الدخول demo3stu، الرمز DEMO4567");
 }
 main().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });
