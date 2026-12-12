@@ -52,7 +52,13 @@ jobs:
           echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
           PUBLIC_URL="${{ vars.PUBLIC_URL }}"; PUBLIC_URL="${PUBLIC_URL:-https://$PROJECT.web.app}"
 
-          APP_ID=$(npx firebase apps:list WEB --project "$PROJECT" --json | jq -r '[.result[] | select(.platform=="WEB")][0].appId // empty')
+          npx firebase apps:list WEB --project "$PROJECT" --json > apps.json || true
+          if [ "$(jq -r .status apps.json)" != "success" ]; then
+            # رسالة الخطأ من Firebase لا تحوي أسراراً؛ تُطبع لتشخيص الصلاحيات
+            echo "::error::تعذّر قراءة تطبيقات المشروع: $(jq -r '.error // .message // "unknown"' apps.json | head -c 600)"
+            exit 1
+          fi
+          APP_ID=$(jq -r '[.result[] | select(.platform=="WEB")][0].appId // empty' apps.json); rm apps.json
           if [ -z "$APP_ID" ]; then echo "::error::أضف تطبيق ويب في المشروع (Project settings > Your apps)"; exit 1; fi
           npx firebase apps:sdkconfig WEB "$APP_ID" --project "$PROJECT" --json > sdk.json
           CFG=$(jq -c '.result.sdkConfig' sdk.json); rm sdk.json
