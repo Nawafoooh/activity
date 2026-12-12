@@ -1,6 +1,8 @@
 // إعدادات مشتركة للدوال. غيّر REGION إن لم تتوفر Cloud Functions في المنطقة المختارة.
 // me-central2 = الدمام (يُبقي بيانات الطلاب داخل المملكة، وهو الأنسب لنظام حماية البيانات الشخصية).
 export const REGION = "me-central2";
+/** مشغلات Firestore يجب أن تكون في منطقة قاعدة البيانات نفسها؛ يضبطها سير النشر تلقائياً في functions/.env. */
+export const FIRESTORE_REGION = process.env.FIRESTORE_REGION || REGION;
 
 export const ROLES = ["student", "teacher", "activity_lead", "principal", "sysadmin"] as const;
 export type Role = (typeof ROLES)[number];

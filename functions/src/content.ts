@@ -2,7 +2,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onRequest, onCall } from "firebase-functions/v2/https";
 import { onDocumentWrittenWithAuthContext } from "firebase-functions/v2/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { REGION } from "./config";
+import { REGION, FIRESTORE_REGION } from "./config";
 import { db, FieldValue, Timestamp, audit, requireMember, assert } from "./util";
 import { callOpts } from "./opts";
 
@@ -16,7 +16,7 @@ export const publishScheduled = onSchedule({ region: REGION, schedule: "every 5 
 
 /** سجل تدقيق لكل تغيير في المنشورات والإعدادات والتميز، مع هوية المنفذ من سياق المصادقة. */
 const auditTrigger = (path: string) =>
-  onDocumentWrittenWithAuthContext({ region: REGION, document: path }, async (event) => {
+  onDocumentWrittenWithAuthContext({ region: FIRESTORE_REGION, document: path }, async (event) => {
     const before = event.data?.before.data();
     const after = event.data?.after.data();
     if (event.authType === "system" || event.authType === "unknown") return; // تغييرات الدوال تُسجّل في موضعها

@@ -19,3 +19,87 @@ jobs:
       - run: npm run build
       - name: Rules + functions tests on emulators
         run: npx firebase emulators:exec --project demo-almunthir --only auth,firestore,functions,storage "npx vitest run"
+
+  # هل أُضيف سرّ حساب الخدمة؟ (لا يمكن قراءة الأسرار في شرط مستوى المهمة مباشرة)
+  gate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/almunthir-community'
+    runs-on: ubuntu-latest
+    outputs: { ready: "${{ steps.c.outputs.ready }}" }
+    steps:
+      - id: c
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        run: |
+          if [ -n "$SA" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::النشر متوقف: أضف السر FIREBASE_SERVICE_ACCOUNT لتفعيله"; fi
+
+  # النشر إلى Firebase بعد نجاح الاختبارات. المستودع عام: لا يُطبع في السجلات أي رابط أو بريد أو مفتاح.
+  # كل الإعدادات تُقرأ من المشروع نفسه بحساب الخدمة؛ لا شيء منها محفوظ في الشيفرة.
+  deploy:
+    needs: [test, gate]
+    if: needs.gate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    concurrency: { group: firebase-deploy, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+      - run: npm ci
+      - run: npm ci --prefix functions
+
+      - name: Read project configuration
+        run: |
+          PROJECT=$(jq -r .project_id "$GOOGLE_APPLICATION_CREDENTIALS")
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+          PUBLIC_URL="${{ vars.PUBLIC_URL }}"; PUBLIC_URL="${PUBLIC_URL:-https://$PROJECT.web.app}"
+          echo "PUBLIC_URL=$PUBLIC_URL" >> "$GITHUB_ENV"
+
+          APP_ID=$(npx firebase apps:list WEB --project "$PROJECT" --json | jq -r '[.result[] | select(.platform=="WEB")][0].appId // empty')
+          if [ -z "$APP_ID" ]; then echo "::error::أضف تطبيق ويب في المشروع (Project settings > Your apps)"; exit 1; fi
+          npx firebase apps:sdkconfig WEB "$APP_ID" --project "$PROJECT" --json > sdk.json
+          CFG=$(jq -c '.result.sdkConfig' sdk.json); rm sdk.json
+          {
+            echo "VITE_FIREBASE_API_KEY=$(jq -r .apiKey <<<"$CFG")"
+            echo "VITE_FIREBASE_AUTH_DOMAIN=$(jq -r .authDomain <<<"$CFG")"
+            echo "VITE_FIREBASE_PROJECT_ID=$PROJECT"
+            echo "VITE_FIREBASE_STORAGE_BUCKET=$(jq -r .storageBucket <<<"$CFG")"
+            echo "VITE_FIREBASE_MESSAGING_SENDER_ID=$(jq -r .messagingSenderId <<<"$CFG")"
+            echo "VITE_FIREBASE_APP_ID=$APP_ID"
+            echo "VITE_FUNCTIONS_REGION=me-central2"
+            echo "VITE_APPCHECK_SITE_KEY=${{ vars.VITE_APPCHECK_SITE_KEY }}"
+            echo "VITE_PUBLIC_URL=$PUBLIC_URL"
+            echo "VITE_USE_EMULATORS=false"
+          } > .env.production.local
+
+          LOC=$(npx firebase firestore:databases:get "(default)" --project "$PROJECT" --json | jq -r '.result.locationId // empty')
+          if [ -z "$LOC" ]; then echo "::error::أنشئ قاعدة بيانات Firestore في المشروع أولاً"; exit 1; fi
+          case "$LOC" in nam5) TR=us-central1 ;; eur3) TR=europe-west1 ;; *) TR=$LOC ;; esac
+          echo "Firestore: $LOC -> triggers: $TR"
+          {
+            echo "PUBLIC_URL=$PUBLIC_URL"
+            echo "FIRESTORE_REGION=$TR"
+            if [ -n "${{ vars.VITE_APPCHECK_SITE_KEY }}" ]; then echo "ENFORCE_APP_CHECK=true"; else echo "ENFORCE_APP_CHECK=false"; fi
+          } > functions/.env
+          if [ -z "${{ vars.VITE_APPCHECK_SITE_KEY }}" ]; then echo "::warning::App Check غير مفعّل بعد. فعّله قبل دخول الطلاب."; fi
+
+      - run: npm run build
+
+      - name: Deploy Firestore rules + indexes + TTL
+        run: npx firebase deploy --only firestore --project "$PROJECT" --non-interactive
+      - name: Deploy Storage rules
+        run: |
+          npx firebase deploy --only storage --project "$PROJECT" --non-interactive \
+            || { echo "::error::فعّل Storage من لوحة Firebase (Storage > Get started) ثم أعد التشغيل"; exit 1; }
+      - name: Deploy Cloud Functions
+        run: npx firebase deploy --only functions --project "$PROJECT" --non-interactive --force
+      - name: Deploy Hosting
+        run: npx firebase deploy --only hosting --project "$PROJECT" --non-interactive
+
+      - name: Bootstrap first sysadmin (if secret ADMIN_EMAIL is set)
+        env:
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_NAME: ${{ vars.ADMIN_NAME }}
+        run: |
+          if [ -z "$ADMIN_EMAIL" ]; then echo "تخطّي: لا يوجد ADMIN_EMAIL"; exit 0; fi
+          node scripts/bootstrap-admin.mjs

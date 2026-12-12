@@ -15,7 +15,9 @@ const { initializeApp, applicationDefault } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 
-const [email, name] = process.argv.slice(2);
+// في GitHub Actions يُمرَّر البريد عبر سرّ مقنَّع ولا يُطبع شيء حساس في السجلات (المستودع عام).
+const inCI = !!process.env.CI;
+const [email, name] = inCI ? [process.env.ADMIN_EMAIL, process.env.ADMIN_NAME || "مدير النظام"] : process.argv.slice(2);
 if (!email || !name) { console.error('الاستخدام: node scripts/bootstrap-admin.mjs <email> "<الاسم>"'); process.exit(1); }
 if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) { console.error("اضبط GOOGLE_APPLICATION_CREDENTIALS على مسار مفتاح الخدمة."); process.exit(1); }
 
@@ -33,6 +35,10 @@ await ensure("school_settings/permissions", { roles: { student: [], teacher: ["p
 await ensure("school_settings/moderation", { blockedWords: [] });
 await db.collection("audit_logs").add({ actorUid: null, action: "bootstrap.sysadmin", target: `users/${user.uid}`, details: { email }, at: FieldValue.serverTimestamp() });
 
-console.log("✔ مدير النظام جاهز:", email);
-console.log("رابط تعيين كلمة المرور:", await auth.generatePasswordResetLink(email));
+if (inCI) {
+  console.log("✔ حساب مدير النظام جاهز. عيّن كلمة المرور من صفحة الدخول ← \"نسيت كلمة المرور\".");
+} else {
+  console.log("✔ مدير النظام جاهز:", email);
+  console.log("رابط تعيين كلمة المرور:", await auth.generatePasswordResetLink(email));
+}
 process.exit(0);

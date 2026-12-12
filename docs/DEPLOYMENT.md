@@ -23,7 +23,28 @@
 5. **App Check:** أنشئ مفتاح reCAPTCHA Enterprise لنطاقك وسجّل تطبيق الويب.
 6. Project settings ← Your apps ← Web: انسخ القيم.
 
-## 3) الإعداد المحلي للنشر
+## النشر التلقائي من GitHub (الطريقة المعتمدة)
+
+بعد إعداد المشروع (الخطوة 2)، كل دفع إلى فرع `almunthir-community` يشغّل الاختبارات ثم ينشر القواعد والدوال والموقع. لا يُحفظ أي إعداد أو مفتاح في الشيفرة: سير العمل يقرأ إعدادات التطبيق ومنطقة قاعدة البيانات من المشروع نفسه.
+
+**مرة واحدة:**
+
+1. في Google Cloud Console ← IAM للمشروع، أنشئ حساب خدمة باسم `github-deploy` وامنحه الأدوار:
+   `Editor` و`Cloud Functions Admin` و`Cloud Run Admin` و`Service Account User`.
+2. من صفحة حساب الخدمة ← Keys ← Add key ← JSON. سيُنزَّل ملف.
+3. في GitHub: المستودع ← Settings ← Secrets and variables ← Actions ← New repository secret:
+   - `FIREBASE_SERVICE_ACCOUNT`: الصق محتوى ملف JSON كاملاً، ثم **احذف الملف من جهازك**.
+   - `ADMIN_EMAIL`: بريد أول مدير نظام. بعد أول نشر ادخل من صفحة الدخول ← "نسيت كلمة المرور" لتعيين كلمة المرور.
+4. اختياري في تبويب Variables: `VITE_APPCHECK_SITE_KEY` (يفعّل App Check ويفرضه على الدوال تلقائياً)، و`PUBLIC_URL` عند ربط نطاق، و`ADMIN_NAME`.
+5. أعد تشغيل آخر تشغيل من تبويب Actions (Re-run all jobs)، أو ادفع أي تعديل.
+
+المستودع عام، لذلك لا يطبع سير العمل في السجلات أي بريد أو رابط أو مفتاح.
+
+في أول نشر للدوال قد تفشل خطوة الدوال برسالة عن صلاحيات Eventarc لأن Google تجهّز حسابات الخدمة الداخلية للمرة الأولى؛ انتظر بضع دقائق وأعد التشغيل.
+
+## 3) النشر اليدوي من جهازك (بديل)
+
+### الإعداد المحلي
 
 ```bash
 cp .env.example .env.production.local
