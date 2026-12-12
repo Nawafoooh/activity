@@ -30,17 +30,17 @@ export function Wordmark({ compact = false }: { compact?: boolean }) {
 }
 
 /** نمط الروشان: شبكة معينات خفيفة تُستخدم كملمس في مساحة الترحيب فقط. */
-export function LatticeBg({ opacity = 0.09 }: { opacity?: number }) {
+export function LatticeBg({ opacity = 0.09, tone = color.teal }: { opacity?: number; tone?: string }) {
   return (
     <svg aria-hidden="true" css={css`position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;`}>
       <defs>
-        <pattern id="rawashin" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <pattern id={`rawashin-${tone.replace("#", "")}`} width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="28" height="28" fill="none" />
-          <path d="M0 14h28M14 0v28" stroke={color.teal} strokeWidth="1.2" />
-          <rect x="11" y="11" width="6" height="6" fill={color.teal} />
+          <path d="M0 14h28M14 0v28" stroke={tone} strokeWidth="1.2" />
+          <rect x="11" y="11" width="6" height="6" fill={tone} />
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#rawashin)" opacity={opacity} />
+      <rect width="100%" height="100%" fill={`url(#rawashin-${tone.replace("#", "")})`} opacity={opacity} />
     </svg>
   );
 }

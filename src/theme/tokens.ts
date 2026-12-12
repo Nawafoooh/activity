@@ -12,8 +12,12 @@ export const color = {
   paper: "#F6F9F8",
   white: "#FFFFFF",
   line: "#DDE7E4",
-  date: "#A9782A",
+  // التمر: نص وأيقونات بتباين ≥4.5:1 على الأبيض والخلفية الدافئة
+  date: "#8A5F1C",
+  // خشب الروشان: للرسم والتعبئة فقط، لا للنص الصغير
+  dateBright: "#C8963E",
   dateWash: "#F6EEDF",
+  dateLine: "#EADBBE",
   danger: "#B3402E",
   dangerWash: "#FBEAE6",
   success: "#2F7D4F",

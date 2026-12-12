@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { LazyMotion, domAnimation } from "motion/react";
+import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import { createBrowserRouter, RouterProvider, Outlet } from "react-router-dom";
 import { AuthProvider } from "./lib/auth";
 import { GlobalStyles } from "./theme/GlobalStyles";
@@ -71,12 +71,12 @@ const router = createBrowserRouter([
 export default function App() {
   return (
     <AuthProvider>
-      <LazyMotion features={domAnimation} strict>
+      <LazyMotion features={domAnimation} strict><MotionConfig reducedMotion="user">
       <GlobalStyles />
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>
-      </LazyMotion>
+      </MotionConfig></LazyMotion>
     </AuthProvider>
   );
 }

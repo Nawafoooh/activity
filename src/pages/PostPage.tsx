@@ -38,8 +38,8 @@ export default function PostPage() {
       </Link>
       <article css={css`background:#fff;border:1px solid ${color.line};border-radius:${radius.lg};padding:18px;display:grid;gap:16px;@media(min-width:720px){padding:26px;}`}>
         <div css={css`display:flex;gap:10px;align-items:flex-start;`}><div css={css`flex:1;min-width:0;`}><PostHeader post={post} /></div><ManageLink post={post} /></div>
-        {post.title && <h1 css={css`font-size:clamp(1.35rem,4.5vw,1.85rem);line-height:1.4;`}>{post.title}</h1>}
-        {post.body && <p css={css`white-space:pre-line;font-size:1.05rem;line-height:1.9;color:${color.inkSoft};`}>{post.body}</p>}
+        {post.title && <h1 dir="auto" css={css`font-size:clamp(1.35rem,4.5vw,1.85rem);line-height:1.4;`}>{post.title}</h1>}
+        {post.body && <p dir="auto" css={css`white-space:pre-line;font-size:1.05rem;line-height:1.9;color:${color.inkSoft};`}>{post.body}</p>}
         <Protected enabled={post.protected === true}><MediaView media={post.media} title={post.title} /></Protected>
         <p css={css`font-size:.8rem;color:${color.muted};`}>نُشر {fmtHijri(post.publishAt)} · {fmtTime(post.publishAt)}</p>
         <footer css={css`display:flex;align-items:center;margin-inline:-8px;border-top:1px solid ${color.line};padding-top:6px;`}>

@@ -56,9 +56,9 @@ export function PostCard({ post }: { post: Post }) {
     `}>
       <PostHeader post={post} />
       <Link to={href} css={css`display:grid;gap:6px;&:hover h3{color:${color.teal};}`}>
-        {post.title && <h3 css={css`font-size:1.12rem;line-height:1.45;transition:color .15s;`}>{post.title}</h3>}
+        {post.title && <h3 dir="auto" css={css`font-size:1.12rem;line-height:1.45;transition:color .15s;`}>{post.title}</h3>}
         {body && post.type !== "article" && (
-          <p css={css`color:${color.inkSoft};white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;`}>{body}</p>
+          <p dir="auto" css={css`color:${color.inkSoft};white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;`}>{body}</p>
         )}
       </Link>
 

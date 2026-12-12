@@ -27,7 +27,13 @@ export function GlobalStyles() {
         button, input, textarea, select { font: inherit; color: inherit; }
         button { cursor: pointer; }
         :focus-visible { outline: 2.5px solid ${color.tealBright}; outline-offset: 2px; border-radius: ${radius.sm}; }
-        ::selection { background: ${color.mistDeep}; }
+        ::selection { background: ${color.teal}; color: #fff; }
+        html { accent-color: ${color.teal}; caret-color: ${color.teal}; scrollbar-color: ${color.mistDeep} transparent; }
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-thumb { background: ${color.mistDeep}; border-radius: 10px; border: 3px solid ${color.paper}; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        input::placeholder, textarea::placeholder { color: ${color.muted}; opacity: 1; }
+        .num { font-variant-numeric: tabular-nums; }
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
         @media (prefers-reduced-motion: reduce) {
           *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

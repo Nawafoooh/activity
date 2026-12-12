@@ -69,7 +69,7 @@ function CommentRow({ c, mine, onReply }: { c: Comment; mine: boolean; onReply?:
             {c.authorName}
             <span css={css`font-weight:500;color:${color.muted};font-size:.75rem;`}>{c.authorRole === "student" ? c.authorClass ? `طالب ${c.authorClass}` : "طالب" : c.authorRoleLabel}</span>
           </p>
-          <p css={css`white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;`}>{c.body}</p>
+          <p dir="auto" css={css`white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;`}>{c.body}</p>
         </div>
         <div css={css`display:flex;gap:14px;align-items:center;padding:4px 6px 0;font-size:.78rem;color:${color.muted};`}>
           <span>{fmtRelative(c.createdAt)}</span>

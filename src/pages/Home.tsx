@@ -8,8 +8,10 @@ import { useAchievements, usePostFeed } from "../lib/data";
 import { fmtGreg, fmtHijri, fmtRelative, fmtWeekday, greeting } from "../lib/format";
 import { useSeo } from "../lib/seo";
 import { LatticeBg } from "../components/Logo";
+import { Rawshan, dayLight } from "../components/Rawshan";
 import { PostCard, postLink } from "../components/PostCard";
 import { CompetitionEntry, competitionPhase } from "../components/CompetitionEntry";
+import { TimeLeft, compHeadline } from "./Competitions";
 import { Img, mediaKey } from "../components/MediaView";
 import { ytPoster } from "../lib/media";
 import { EmptyState, ErrorState, PostSkeleton, SectionHeader, Skeleton } from "../components/ui";
@@ -31,8 +33,8 @@ export default function Home() {
 
   return (
     <div>
-      <Welcome />
       <div css={css`padding:0 14px;display:grid;grid-template-columns:minmax(0,1fr);gap:36px;max-width:1120px;margin:0 auto;@media(min-width:720px){padding:0 24px;}`}>
+        <Welcome />
         <div css={css`display:grid;grid-template-columns:minmax(0,1fr);gap:20px;@media(min-width:960px){grid-template-columns:1.35fr 1fr;align-items:start;}`}>
           {featured.loading && !heroPost ? <Skeleton h={340} r={radius.lg} /> : heroPost ? <Featured post={heroPost} /> : null}
           <DailyQuestion post={daily} loading={comps.loading} />
@@ -90,20 +92,32 @@ export default function Home() {
   );
 }
 
-/** لحظة الترحيب: التاريخ الهجري بخط كبير على ملمس الروشان — نبض اليوم المدرسي. */
+/**
+ * لحظة الترحيب: التاريخ الهجري بجانب روشان مدني يتبدل ضوؤه مع ساعة اليوم.
+ * هي الحركة المنسقة الوحيدة في المنصة: تُرسم شبكة الروشان مرة عند الفتح.
+ */
 function Welcome() {
   const { profile, isMember } = useAuth();
   const [now] = useState(() => new Date());
+  const light = dayLight(now);
   const first = isMember && profile ? profile.displayName.split(" ")[0] : null;
   return (
-    <section css={css`position:relative;overflow:hidden;background:${color.mist};margin-bottom:22px;@media(min-width:720px){margin:20px 24px 28px;border-radius:${radius.lg};}`}>
-      <LatticeBg opacity={0.07} />
-      <Mo.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6, ease }}
-        css={css`position:relative;padding:26px 18px 24px;max-width:1120px;margin:0 auto;display:grid;gap:4px;@media(min-width:720px){padding:40px 36px;}`}>
-        <p css={css`font-size:1rem;font-weight:600;color:${color.tealDeep};`}>{greeting()}{first ? ` يا ${first}` : ""}، {fmtWeekday(now)}</p>
-        <h1 css={css`font-size:clamp(2rem, 8vw, 3.4rem);font-weight:700;line-height:1.15;color:${color.ink};`}>{fmtHijri(now)}</h1>
-        <p css={css`color:${color.muted};font-size:.92rem;`}>{fmtGreg(now)} · متوسطة المنذر بن عمرو الأنصاري</p>
+    <section aria-label="اليوم المدرسي" css={css`
+      position:relative;overflow:hidden;background:${color.tealDeep};color:#fff;
+      margin:0 -14px;padding:26px 18px 0;
+      display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;
+      @media(min-width:720px){margin:20px 0 0;border-radius:${radius.lg};padding:40px 40px 0;gap:28px;}
+    `}>
+      <LatticeBg opacity={0.06} tone="#FFFFFF" />
+      <Mo.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6, ease }}
+        css={css`position:relative;display:grid;gap:6px;padding-bottom:26px;align-self:center;@media(min-width:720px){padding-bottom:40px;}`}>
+        <p css={css`font-size:1rem;font-weight:600;color:${color.dateWash};`}>{greeting()}{first ? ` يا ${first}` : ""}، {fmtWeekday(now)}</p>
+        <h1 css={css`font-size:clamp(2.1rem, 9vw, 4rem);font-weight:700;line-height:1.08;letter-spacing:-.01em;text-wrap:balance;`}>{fmtHijri(now)}</h1>
+        <p css={css`color:rgba(255,255,255,.78);font-size:.92rem;`}>{fmtGreg(now)} · متوسطة المنذر بن عمرو الأنصاري</p>
       </Mo.div>
+      <div css={css`position:relative;width:92px;@media(min-width:720px){width:180px;}`}>
+        <Rawshan light={light} />
+      </div>
     </section>
   );
 }
@@ -125,11 +139,11 @@ function Featured({ post }: { post: Post }) {
 
 function DailyQuestion({ post, loading }: { post: Post | null; loading: boolean }) {
   return (
-    <section aria-labelledby="dq" css={css`background:#fff;border:1px solid ${color.line};border-radius:${radius.lg};padding:20px;display:grid;gap:12px;`}>
-      <h2 id="dq" css={css`font-size:1rem;color:${color.date};display:flex;align-items:center;gap:8px;`}><Trophy size={18} /> سؤال اليوم</h2>
+    <section aria-labelledby="dq" css={css`background:${color.dateWash};border:1px solid ${color.dateLine};border-radius:${radius.lg};padding:20px;display:grid;gap:12px;align-content:start;`}>
+      <h2 id="dq" css={css`font-size:1rem;color:${color.date};display:flex;align-items:center;gap:8px;`}><Trophy size={18} aria-hidden /> سؤال اليوم</h2>
       {loading ? <><Skeleton h={22} w="85%" /><Skeleton h={48} /><Skeleton h={48} /></>
         : post ? <CompetitionEntry post={post} />
-        : <p css={css`color:${color.muted};`}>ما فيه سؤال لليوم بعد. ترقّب سؤال بكرة!</p>}
+        : <p css={css`color:${color.inkSoft};`}>ما فيه سؤال لليوم بعد. ترقّب سؤال بكرة!</p>}
     </section>
   );
 }
@@ -138,7 +152,7 @@ function ShortThumb({ post }: { post: Post }) {
   const v = post.media.find((m) => m.kind === "video");
   return (
     <Link to={`/shorts?v=${post.id}`} css={css`position:relative;flex-shrink:0;width:135px;aspect-ratio:9/16;border-radius:${radius.md};overflow:hidden;background:${color.ink};color:#fff;scroll-snap-align:start;`}>
-      {v?.yt && <img src={ytPoster(v.yt)} alt="" loading="lazy" css={css`width:100%;height:100%;object-fit:cover;`} />}
+      {v?.yt && <img src={ytPoster(v.yt)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} css={css`width:100%;height:100%;object-fit:cover;`} />}
       <div css={css`position:absolute;inset:0;background:linear-gradient(to top, rgba(0,0,0,.7), transparent 50%);`} />
       <Play size={18} fill="#fff" css={css`position:absolute;top:10px;inset-inline-start:10px;`} aria-hidden />
       <p css={css`position:absolute;bottom:8px;inset-inline:8px;font-size:.8rem;font-weight:600;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;`}>{post.title}</p>
@@ -147,15 +161,14 @@ function ShortThumb({ post }: { post: Post }) {
 }
 
 function CompRow({ post }: { post: Post }) {
-  const phase = competitionPhase(post);
   return (
-    <Link to={`/competitions/${post.id}`} css={css`display:flex;gap:12px;align-items:center;padding:14px;border-radius:${radius.md};background:#fff;border:1px solid ${color.line};&:hover{border-color:${color.mistDeep};}`}>
-      <span css={css`display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:${color.dateWash};color:${color.date};flex-shrink:0;`}><Trophy size={20} /></span>
-      <span css={css`flex:1;min-width:0;`}>
-        <span css={css`display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`}>{post.title}</span>
-        <span css={css`font-size:.8rem;color:${color.muted};`}>{phase === "upcoming" ? "قريباً" : "المشاركة مفتوحة"}</span>
+    <Link to={`/competitions/${post.id}`} css={css`display:grid;gap:10px;padding:14px 16px;border-radius:${radius.md};background:#fff;border:1px solid ${color.dateLine};&:hover{border-color:${color.dateBright};}`}>
+      <span css={css`display:flex;gap:10px;align-items:center;`}>
+        <Trophy size={18} color={color.date} aria-hidden css={css`flex-shrink:0;`} />
+        <span dir="auto" css={css`flex:1;min-width:0;font-weight:700;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;`}>{compHeadline(post)}</span>
+        <ChevronLeft size={18} color={color.muted} aria-hidden />
       </span>
-      <ChevronLeft size={18} color={color.muted} aria-hidden />
+      <TimeLeft post={post} />
     </Link>
   );
 }
@@ -186,7 +199,7 @@ function Excellence() {
         </div>
       )}
       {cow && (
-        <div css={css`border-top:1px solid #EADBBE;padding-top:12px;`}>
+        <div css={css`border-top:1px solid ${color.dateLine};padding-top:12px;`}>
           <p css={css`font-size:.8rem;color:${color.muted};`}>الفصل المتميز</p>
           <p css={css`font-weight:700;`}>{cow.className} — {cow.title}</p>
         </div>

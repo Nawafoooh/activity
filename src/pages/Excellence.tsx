@@ -62,7 +62,7 @@ function Hero({ a, label, icon }: { a: Achievement; label: string; icon: React.R
       {a.kind !== "class_of_week" && a.className && <p css={css`color:${color.inkSoft};`}>{a.className}</p>}
       <p css={css`font-weight:600;`}>{a.title}</p>
       {a.description && <p css={css`color:${color.inkSoft};font-size:.92rem;`}>{a.description}</p>}
-      <p css={css`font-size:.8rem;color:${color.muted};border-top:1px solid #EADBBE;padding-top:8px;margin-top:4px;`}>المعيار: {a.criteria}</p>
+      <p css={css`font-size:.8rem;color:${color.muted};border-top:1px solid ${color.dateLine};padding-top:8px;margin-top:4px;`}>المعيار: {a.criteria}</p>
     </article>
   );
 }

@@ -6,7 +6,7 @@ import { ShieldCheck } from "lucide-react";
 import { auth } from "../lib/firebase";
 import { claimStudentAccount, errorMessage, STUDENT_DOMAIN, studentLogin } from "../lib/api";
 import { useSeo } from "../lib/seo";
-import { Mark } from "../components/Logo";
+import { Rawshan } from "../components/Rawshan";
 import { Button, ErrorState, Field, inputCss } from "../components/ui";
 import { color, radius } from "../theme/tokens";
 
@@ -50,7 +50,7 @@ function AuthLayout({ title, sub, children }: { title: string; sub: string; chil
     <div css={css`min-height:calc(100dvh - 120px);display:grid;place-items:center;padding:24px 16px;`}>
       <div css={css`width:100%;max-width:420px;`}>
         <div css={css`display:grid;justify-items:center;text-align:center;gap:10px;margin-bottom:24px;`}>
-          <Mark size={56} />
+          <div css={css`width:64px;margin-bottom:4px;`}><Rawshan animate={false} /></div>
           <h1 css={css`font-size:1.6rem;`}>{title}</h1>
           <p css={css`color:${color.muted};font-size:.95rem;max-width:38ch;`}>{sub}</p>
         </div>

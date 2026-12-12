@@ -54,7 +54,7 @@ export function CompetitionEntry({ post, compact }: { post: Post; compact?: bool
 
   return (
     <div css={css`display:grid;gap:12px;`}>
-      {!compact && <p css={css`font-size:1.15rem;font-weight:700;line-height:1.55;`}>{c.question}</p>}
+      {!compact && <p dir="auto" css={css`font-size:1.15rem;font-weight:700;line-height:1.55;`}>{c.question}</p>}
 
       {c.kind !== "challenge" && (
         <div role="radiogroup" aria-label={c.question} css={css`display:grid;gap:8px;`}>
@@ -76,7 +76,7 @@ export function CompetitionEntry({ post, compact }: { post: Post; compact?: bool
                 <span css={css`position:relative;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;flex-shrink:0;border:1.5px solid ${sel ? color.teal : color.mistDeep};background:${sel ? color.teal : "#fff"};color:#fff;`}>
                   {sel && <Check size={14} strokeWidth={3} />}
                 </span>
-                <span css={css`position:relative;flex:1;`}>{o.label}</span>
+                <span dir="auto" css={css`position:relative;flex:1;text-align:start;`}>{o.label}</span>
                 {showTally && <span css={css`position:relative;font-size:.85rem;color:${color.tealDeep};`}>{pct}%</span>}
                 {correct && <span css={css`position:relative;font-size:.8rem;color:${color.success};`}>الإجابة الصحيحة</span>}
               </button>

@@ -12,7 +12,7 @@ import { Comments } from "../components/Comments";
 import { ShareButton } from "../components/Actions";
 import { ManageLink } from "../components/ManageLink";
 import { Chip, EmptyState, PostSkeleton } from "../components/ui";
-import { COMP_KIND, COMP_TOPIC } from "./Competitions";
+import { COMP_KIND, COMP_TOPIC, compHeadline } from "./Competitions";
 import { color, radius } from "../theme/tokens";
 
 export default function CompetitionPage() {
@@ -30,10 +30,10 @@ export default function CompetitionPage() {
         <div css={css`display:flex;gap:8px;align-items:center;`}>
           <Chip tone="date">{COMP_TOPIC[c.topic]}</Chip><Chip>{COMP_KIND[c.kind]}</Chip><span css={css`flex:1`} /><ManageLink post={post} /><ShareButton post={post} />
         </div>
-        <h1 css={css`font-size:clamp(1.4rem,5vw,1.9rem);line-height:1.4;`}>{post.title}</h1>
-        {post.body && <p css={css`white-space:pre-line;color:${color.inkSoft};`}>{post.body}</p>}
+        <h1 dir="auto" css={css`font-size:clamp(1.4rem,5vw,1.9rem);line-height:1.45;text-wrap:balance;`}>{compHeadline(post)}</h1>
+        {post.body && <p dir="auto" css={css`white-space:pre-line;color:${color.inkSoft};`}>{post.body}</p>}
         <MediaView media={post.media} title={post.title} />
-        <div css={css`border-top:1px solid ${color.line};padding-top:16px;`}><CompetitionEntry post={post} /></div>
+        <div css={css`border-top:1px solid ${color.line};padding-top:16px;`}><CompetitionEntry post={post} compact={compHeadline(post) === c.question} /></div>
         <dl css={css`display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.85rem;color:${color.muted};margin:0;`}>
           <dt>البداية</dt><dd css={css`margin:0;`}>{fmtHijri(c.startsAt)} – {fmtTime(c.startsAt)}</dd>
           <dt>النهاية</dt><dd css={css`margin:0;`}>{fmtHijri(c.endsAt)} – {fmtTime(c.endsAt)}</dd>
