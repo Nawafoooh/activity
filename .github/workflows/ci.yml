@@ -56,6 +56,8 @@ jobs:
           if [ "$(jq -r .status apps.json)" != "success" ]; then
             # رسالة الخطأ من Firebase لا تحوي أسراراً؛ تُطبع لتشخيص الصلاحيات
             echo "::error::تعذّر قراءة تطبيقات المشروع: $(jq -r '.error // .message // "unknown"' apps.json | head -c 600)"
+            # سطر الحالة ورسالة الـ API فقط (بلا ترويسات أو رموز وصول)
+            grep -hoE '"(code|status|message)": ?("[^"]{0,300}"|[0-9]+)' firebase-debug.log | sort -u | head -n 8 || true
             exit 1
           fi
           APP_ID=$(jq -r '[.result[] | select(.platform=="WEB")][0].appId // empty' apps.json); rm apps.json
