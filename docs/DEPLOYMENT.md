@@ -29,6 +29,7 @@
 3. في GitHub: المستودع ← Settings ← Secrets and variables ← Actions ← New repository secret:
    - `FIREBASE_SERVICE_ACCOUNT`: الصق محتوى ملف JSON كاملاً، ثم **احذف الملف من جهازك**.
    - `ADMIN_EMAIL`: بريد أول مدير نظام.
+   - `ADMIN_PASSWORD` (اختياري): كلمة مرور أولى لمدير النظام (10 أحرف على الأقل) إن لم يصل بريد "نسيت كلمة المرور". تُضبط مرة واحدة فقط ولا تستبدل كلمة مرور عيّنها المدير بنفسه. احذف السر بعد أول دخول.
 4. اختياري في تبويب Variables: `VITE_APPCHECK_SITE_KEY` (مفتاح reCAPTCHA v3)، و`PUBLIC_URL` عند ربط نطاق، و`ADMIN_NAME`.
 5. من تبويب Actions افتح آخر تشغيل ← Re-run all jobs، أو ادفع أي تعديل.
 

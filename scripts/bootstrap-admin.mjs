@@ -26,6 +26,15 @@ const db = getFirestore(), auth = getAuth();
 
 let user;
 try { user = await auth.getUserByEmail(email); } catch { user = await auth.createUser({ email, displayName: name }); }
+
+// بديل عن بريد "نسيت كلمة المرور": كلمة مرور أولى من سرّ ADMIN_PASSWORD.
+// تُضبط مرة واحدة فقط، ولا تستبدل كلمة مرور عيّنها المدير بنفسه.
+const initialPassword = process.env.ADMIN_PASSWORD;
+if (initialPassword && !user.providerData.some((p) => p.providerId === "password") && !user.passwordHash) {
+  if (initialPassword.length < 10) { console.error("ADMIN_PASSWORD يجب أن تكون 10 أحرف على الأقل."); process.exit(1); }
+  user = await auth.updateUser(user.uid, { password: initialPassword, emailVerified: true });
+  console.log("✔ ضُبطت كلمة المرور الأولى من السر ADMIN_PASSWORD. احذف السر الآن من GitHub.");
+}
 await db.doc(`users/${user.uid}`).set({ displayName: name, role: "sysadmin", title: "مدير النظام", avatar: "", bio: "", badges: [], status: "active", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
 
 const ensure = async (p, data) => { const r = db.doc(p); if (!(await r.get()).exists) await r.set(data); };
