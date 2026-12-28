@@ -2,7 +2,7 @@
 import config from './config.js';
 import {initializeApp} from './sdk/firebase-app.js';
 import {getAuth,connectAuthEmulator,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from './sdk/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,doc,collection,onSnapshot,setDoc,writeBatch,deleteField,terminate,clearIndexedDbPersistence} from './sdk/firebase-firestore.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,doc,collection,onSnapshot,setDoc,writeBatch,getDocFromServer,deleteField,terminate,clearIndexedDbPersistence} from './sdk/firebase-firestore.js';
 
 const app=initializeApp(config), auth=getAuth(app), fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 if(window.HALAQAH_EMULATOR){ connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true}); connectFirestoreEmulator(fs,'127.0.0.1',8080); }
@@ -30,15 +30,33 @@ export function back(S,h){
   const info=s=>({owner:uid,settings:{mosque:S.settings.mosque||'',teacher:S.settings.teacher||'',groups:S.settings.groups.filter(g=>g.id===s.group)},student:{id:s.id,name:s.name,group:s.group,dir:s.dir,start:s.start||null,size:s.size,near:s.near,far:s.far},sibs:kin(s.phone,S.settings.cc).filter(x=>x.id!==s.id).map(x=>x.code).slice(0,8)});
   const putPage=s=>b=>b.set(page(s.code),info(s),M);
   const fullLog=s=>Object.fromEntries(h.logOf(s.id).map(([d,e])=>[d,str(e)]));
+  // النقل بين معلمين: حزمة برمز سري في halaqahParents، يقرؤها المستلم وينشئ الطالب عنده
+  const no=(m)=>Object.assign(Error(m),{status:1}), GONE='هذا الطالب استُلم من قبل، أو أُلغي نقله.', settled=new Set();
+  const restore=(s,L)=>{ const near=kin(s.phone,S.settings.cc).filter(x=>x.id!==s.id); return [b=>b.set(sub('students',s.id),s),b=>b.set(page(s.code),{...info(s),log:Object.fromEntries(L)}),...near.map(putPage)]; };
+  const days=(sid,L)=>L.map(([d,v])=>b=>b.set(sub('days',d),{[sid]:v},M));
+  async function pack(code){ if(!/^[a-z0-9]{12,24}$/.test(code)) throw no('الرابط غير صحيح.'); let s; try{ s=await getDocFromServer(page(code)); }catch(e){ throw e.code==='unavailable'?no('لا يوجد اتصال. حاول مرة أخرى.'):say(e); } if(!s.exists()||!s.data().move) throw no(GONE); return {owner:s.data().owner,...JSON.parse(s.data().move)}; }
+  async function put(m,s,extra=[]){ const had=S.students[s.id]; S.students[s.id]=s; try{ await commit([...restore(s,m.log),...extra]); await commit(days(s.id,m.log)); }catch(e){ if(!had) delete S.students[s.id]; h.changed(); throw e.code==='permission-denied'?no(GONE):say(e); } }
+  // استلم المعلم الآخر الطالب: ننهي النقل ونمسح الحزمة
+  function settle(){ for(const o of S.settings?.out||[]) if(raw[o.code]&&!settled.has(o.code)){ settled.add(o.code); const quiet=()=>{};
+    setDoc(root,{...S.settings,out:S.settings.out.filter(x=>x.code!==o.code)}).then(()=>{ for(const r of [page(o.code),sub('signals',o.code),sub('signals',o.old)]) commit([b=>b.delete(r)]).catch(quiet); },quiet); h.failed('استلم المعلم الآخر الطالب '+o.name); } }
   return {
+    async give(s){ const code=h.rid(12), L=Object.entries(fullLog(s)), o={code,old:s.code,name:s.name,at:h.today()}, g=S.settings.groups.find(x=>x.id===s.group), near=kin(s.phone,S.settings.cc).filter(x=>x.id!==s.id);
+      const move=str({student:s,log:L,signals:S.signals[s.id]||{},teacher:g?.teacher||S.settings.teacher||'',group:g?.name||''}); delete S.students[s.id];
+      try{ await commit([b=>b.set(page(code),{owner:uid,move}),b=>b.delete(sub('students',s.id)),b=>b.delete(page(s.code)),b=>b.set(root,{...S.settings,out:[...(S.settings.out||[]),o]}),...near.map(putPage)]); }catch(e){ S.students[s.id]=s; h.changed(); throw say(e); }
+      send(L.map(([d])=>b=>b.set(sub('days',d),{[s.id]:deleteField()},M))); return o; },
+    async peek(code){ const m=await pack(code); if(m.owner===uid) throw no('هذا رابط نقل أصدرته أنت. أرسله إلى المعلم الجديد ليفتحه من حسابه.'); return m; },
+    async take(code,group){ const m=await pack(code); if(m.owner===uid) throw no(GONE); const s={...m.student,group}; await put(m,s);
+      const T=h.today(); await setDoc(doc(fs,'halaqah',m.owner,'signals',code),{last:T,[T]:{home:true}}).catch(()=>{});
+      for(const [d,v] of Object.entries(m.signals)) if(d>=T) await setDoc(sub('signals',s.code),{last:d,[d]:v},M).catch(()=>{}); return s.name; },
+    async undo(code){ const m=await pack(code); await put(m,m.student,[b=>b.delete(page(code)),b=>b.set(root,{...S.settings,out:S.settings.out.filter(x=>x.code!==code)})]); return m.student.name; },
     start(){ return new Promise((ok,no)=>{ const got={}, cached={}; let slow;
       const mark=(k,snap)=>{ (snap.metadata.fromCache?cached:got)[k]=1; if(['s','t','d'].every(x=>got[x]||cached[x])&&(got.s||S.settings)){ clearTimeout(slow); ok(); } h.changed(); };
       const dead=e=>{ clearTimeout(slow); no(say(e)); };
       slow=setTimeout(()=>{ S.slow=true; h.changed(); },10000);
-      onSnapshot(root,s=>{ if(s.exists()) S.settings=s.data(); mark('s',s); },dead);
+      onSnapshot(root,s=>{ if(s.exists()) S.settings=s.data(); mark('s',s); settle(); },dead);
       onSnapshot(collection(root,'students'),q=>{ for(const c of q.docChanges()) if(c.type==='removed'){ delete S.students[c.doc.id]; } else S.students[c.doc.id]=c.doc.data(); signals(); mark('t',q); },dead);
       onSnapshot(collection(root,'days'),q=>{ for(const c of q.docChanges()){ const d=c.doc.id, v=c.type==='removed'?{}:c.doc.data(); for(const sid in S.logs) if(S.logs[sid][d]&&!(sid in v)) h.putEntry(sid,d,null); for(const sid in v){ try{ h.putEntry(sid,d,JSON.parse(v[sid])); }catch{} } } mark('d',q); },dead);
-      onSnapshot(collection(root,'signals'),q=>{ for(const c of q.docChanges()){ if(c.type==='removed') delete raw[c.doc.id]; else { const {last,...v}=c.doc.data(); raw[c.doc.id]=v; } } signals(); h.changed(); },dead);
+      onSnapshot(collection(root,'signals'),q=>{ for(const c of q.docChanges()){ if(c.type==='removed') delete raw[c.doc.id]; else { const {last,...v}=c.doc.data(); raw[c.doc.id]=v; } } signals(); h.changed(); settle(); },dead);
       const net=()=>{ if(S.status!==(navigator.onLine?'ok':'offline')){ S.status=navigator.onLine?'ok':'offline'; h.statusChanged(); } }; addEventListener('online',net); addEventListener('offline',net); net(); }); },
     settings(v){ send([b=>b.set(root,v),...Object.values(S.students).map(putPage)]); },
     student(s,old){ const ops=[b=>b.set(sub('students',s.id),s)], near=new Map(); for(const x of [...kin(s.phone,S.settings.cc),...(old?kin(old.phone,S.settings.cc):[])]) if(x.id!==s.id) near.set(x.id,x);

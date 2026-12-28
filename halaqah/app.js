@@ -46,15 +46,15 @@ function todayRows(){ const q=plain(ui.q.trim()); const L=inGroup().filter(s=>(!
 function vToday(){ const is=ui.date===today();
   return head(`<div class="hero day"><div><h1>${is?'حلقة اليوم':'حلقة '+hijri(ui.date,{weekday:'long'})}</h1><p>${longDate(ui.date)}</p><p class="greg">${miladi(ui.date)}</p></div>
   <div class="daynav"><button data-act="day" data-n="-1">اليوم السابق</button>${is?'':`<button data-act="day" data-n="1">اليوم التالي</button><button data-act="day" data-n="0">العودة إلى اليوم</button>`}</div></div>`)+
-  `<main class="in"><div class="tally" id="tally">${tally()}</div>
-  <div class="acts" style="margin-bottom:14px"><button class="btn" data-act="allp">تحضير الباقين</button><button class="btn" data-act="send">إرسال التقارير</button><button class="btn" data-act="left" aria-pressed="${ui.left}">${ui.left?'عرض الجميع':'من لم يُسمّع'}</button></div>
+  `<main class="in"><div class="line"><div class="tally" id="tally">${tally()}</div>
+  <div class="acts"><button class="btn" data-act="allp">تحضير الباقين</button><button class="btn" data-act="send">إرسال التقارير</button><button class="btn" data-act="left" aria-pressed="${ui.left}">${ui.left?'عرض الجميع':'من لم يُسمّع'}</button></div></div>
   <div class="tools"><input id="q" type="search" placeholder="ابحث باسم الطالب" aria-label="ابحث باسم الطالب" value="${esc(ui.q)}">${groupSel()}</div>
   <ul id="rows">${todayRows()}</ul></main>`; }
 
 /* ---------- الطلاب ---------- */
-function studentRows(){ const q=plain(ui.q.trim()), L=inGroup().filter(s=>!q||plain(s.name).includes(q)); return L.length?L.map(s=>{ const p=prog(s); return `<li class="row" data-sid="${esc(s.id)}" style="grid-template-columns:minmax(0,1fr)"><button class="who" data-act="open">${shamsa(p.juz)}<span><b>${esc(s.name)}</b><span>${[groups().length>1&&groupName(s.group),'محفوظه '+fmtPages(p.pages),!phoneOf(s.phone,S.settings.cc)&&'لا يوجد جوال لولي أمره'].filter(Boolean).map(esc).join('، ')}</span></span></button></li>`; }).join(''):`<li class="empty">${list().length?'لا يوجد طالب بهذا الاسم.':'أضف طلابك مرة واحدة بلصق أسمائهم.'}</li>`; }
+function studentRows(){ const q=plain(ui.q.trim()), L=inGroup().filter(s=>!q||plain(s.name).includes(q)); return L.length?L.map(s=>{ const p=prog(s); return `<li class="row st" data-sid="${esc(s.id)}"><button class="who" data-act="open">${shamsa(p.juz)}<span><b>${esc(s.name)}</b><span>${[groups().length>1&&groupName(s.group),'محفوظه '+fmtPages(p.pages),!phoneOf(s.phone,S.settings.cc)&&'لا يوجد جوال لولي أمره'].filter(Boolean).map(esc).join('، ')}</span></span></button><button class="btn" data-act="opts" aria-label="خيارات ${esc(s.name)}">خيارات</button></li>`; }).join(''):`<li class="empty">${list().length?'لا يوجد طالب بهذا الاسم.':'أضف طلابك مرة واحدة بلصق أسمائهم.'}</li>`; }
 const vStudents=()=>head(`<div class="hero"><div><h1>الطلاب</h1><p>${plural(list().length,'طالب واحد','طالبان','طلاب','طالبًا')}</p><div class="daynav"><button class="gold" data-act="add">إضافة طالب</button><button data-act="bulk">إضافة قائمة أسماء</button></div></div></div>`)+
-  `<main class="in"><div class="tools"><input id="q" type="search" placeholder="ابحث باسم الطالب" aria-label="ابحث باسم الطالب" value="${esc(ui.q)}">${groupSel()}</div><ul id="rows">${studentRows()}</ul></main>`;
+  `<main class="in"><div class="tools"><input id="q" type="search" placeholder="ابحث باسم الطالب" aria-label="ابحث باسم الطالب" value="${esc(ui.q)}">${groupSel()}</div>${pendingMoves()}<ul id="rows">${studentRows()}</ul></main>`;
 
 const wirdList=w=>{ const L=['h','r','b'].filter(t=>w[t]); return L.length?`<ul class="wd">${L.map(t=>`<li><b>${PARTS[t]}</b><span>${fmtRange(w[t])}<small>${fmtPages(pagesIn(w[t]))}</small></span></li>`).join('')}</ul>`:'<p class="note">لا يوجد ورد مقترح.</p>'; };
 const resultList=e=>`<ul class="wd">${['h','r','b'].filter(t=>e[t]).map(t=>`<li><b>${PARTS[t]}</b><span>${fmtRange(e[t])}<small class="g${e[t].g}">${GRADES[e[t].g].n}، ${errs(e[t].m)}</small></span></li>`).join('')}</ul>`;
@@ -66,11 +66,12 @@ const hosted=()=>S.mode==='server'||S.mode==='fire';
 const parentLink=st=>hosted()?`${location.origin}${location.pathname}#p-${st.code}`:'';
 const wa=(st,text)=>{ const n=phoneOf(st.phone,S.settings.cc); return n&&S.mode!=='demo'?`https://wa.me/${n}?text=${encodeURIComponent(text)}`:''; };
 function vStudent(){ const st=S.students[ui.sid]; if(!st) return vStudents(); const log=logOf(st.id), link=parentLink(st), hello=`السلام عليكم ورحمة الله وبركاته\nهذه صفحة متابعة الطالب ${st.name} في الحلقة، فيها ورده اليومي وتقديره وحضوره:\n${link}\nالرابط خاص بكم، فلا تشاركوه.`;
-  return head(heroProfile(st,prog(st),esc(groupName(st.group)),`<div class="acts daynav"><button class="gold" data-act="rec" data-id="${esc(st.id)}">تسميع اليوم</button><button data-act="edit">تعديل بياناته</button></div>`))+
-  `<main class="in"><div class="cols"><section><h2>الورد القادم</h2>${wirdList(wird(st,logOf(st.id),recited(entryOf(st.id,today()))?'9':today()))}</section><section><h2>الحضور</h2>${strip(log)}</section></div>
-  <section><h2>آخر ثلاثين يومًا</h2>${figs(summary(log,S.signals[st.id],addDays(today(),-29)))}</section>
+  return head(heroProfile(st,prog(st),esc(groupName(st.group)),`<div class="acts daynav"><button class="gold" data-act="rec" data-id="${esc(st.id)}">تسميع اليوم</button><button data-act="edit" data-id="${esc(st.id)}">تعديل</button><button data-act="move" data-id="${esc(st.id)}">نقل</button><button data-act="delst" data-id="${esc(st.id)}">حذف</button></div>`))+
+  `<main class="in"><div class="file"><div><section><h2>الورد القادم</h2>${wirdList(wird(st,logOf(st.id),recited(entryOf(st.id,today()))?'9':today()))}</section><section><h2>الحضور</h2>${strip(log)}</section>
   <section><h2>صفحة ولي الأمر</h2>${hosted()?`<p class="note">رابط خاص لا يحتاج إلى حساب. الإخوة المسجلون برقم الجوال نفسه يظهرون معًا.</p><div class="acts" style="margin-top:10px">${wa(st,hello)?`<a class="btn main" target="_blank" rel="noopener" href="${esc(wa(st,hello))}">إرسال الرابط بواتساب</a>`:''}<button class="btn" data-act="copy" data-t="${esc(link)}">نسخ الرابط</button><button class="btn" data-act="preview">معاينة الصفحة</button><button class="btn" data-act="newcode">إلغاء الرابط وإصدار غيره</button></div>`:`<p class="note">يصل ولي الأمر تقرير الحصة برسالة واتساب. ولصفحة متابعة دائمة برابط خاص، شغّل نسخة الخادم.</p><div class="acts" style="margin-top:10px"><button class="btn" data-act="preview">معاينة صفحة ولي الأمر</button></div>`}</section>
-  <section><h2>سجل التسميع</h2>${logList(log,20)}</section></main>`; }
+  </div><div>
+  <section><h2>آخر ثلاثين يومًا</h2>${figs(summary(log,S.signals[st.id],addDays(today(),-29)))}</section>
+  <section><h2>سجل التسميع</h2>${logList(log,20)}</section></div></div></main>`; }
 
 /* ---------- التقارير ---------- */
 function reportData(){ const from=addDays(today(),1-ui.range); return inGroup().map(st=>({st,s:summary(logOf(st.id),S.signals[st.id],from),w:concerns(logOf(st.id),today())})); }
@@ -78,18 +79,18 @@ function vReports(){ const R=reportData(), W=R.filter(r=>r.w.length), B=[...R].s
   return head(`<div class="hero"><div><h1>تقرير الحلقة</h1><p>${shortDate(addDays(today(),1-ui.range))} إلى ${shortDate(today())}</p></div></div>`)+
   `<main class="in"><div class="tools"><select id="range" aria-label="المدة">${[[7,'آخر أسبوع'],[30,'آخر شهر'],[90,'آخر ثلاثة أشهر'],[365,'آخر سنة']].map(([v,n])=>`<option value="${v}" ${ui.range===v?'selected':''}>${n}</option>`).join('')}</select>${groupSel()}<button class="btn" data-act="csv">تصدير جدول إكسل</button></div>
   <div class="tally"><span><b>${d?ar(sum('came')/d*100)+'٪':'—'}</b>حضور الحلقة</span><span><b>${fmtPages(sum('h'))}</b>حفظ جديد</span><span><b>${fmtPages(sum('rev'))}</b>مراجعة</span></div>
-  <section><h2>يحتاجون إلى متابعة</h2>${W.length?`<ul class="warn">${W.map(r=>`<li data-sid="${esc(r.st.id)}"><b>${esc(r.st.name)}</b><span>${r.w.join('، ')}</span><button class="btn" data-act="open">فتح ملفه</button></li>`).join('')}</ul>`:'<p class="note">لا أحد، والحمد لله.</p>'}</section>
-  <section><h2>لوحة الشرف</h2>${B.length?`<ol class="best" style="list-style:none;padding:0;margin:0">${B.map(r=>`<li>${shamsa(prog(r.st).juz)}<span><b>${esc(r.st.name)}</b><span>${ptsText(r.s.pts)}</span></span></li>`).join('')}</ol>`:'<p class="note">تظهر الأسماء بعد تسجيل أول حصة.</p>'}</section>
+  <div class="pair"><section><h2>يحتاجون إلى متابعة</h2>${W.length?`<ul class="warn">${W.map(r=>`<li data-sid="${esc(r.st.id)}"><b>${esc(r.st.name)}</b><span>${r.w.join('، ')}</span><button class="btn" data-act="open">فتح ملفه</button></li>`).join('')}</ul>`:'<p class="note">لا أحد، والحمد لله.</p>'}</section>
+  <section><h2>لوحة الشرف</h2>${B.length?`<ol class="best" style="list-style:none;padding:0;margin:0">${B.map(r=>`<li>${shamsa(prog(r.st).juz)}<span><b>${esc(r.st.name)}</b><span>${ptsText(r.s.pts)}</span></span></li>`).join('')}</ol>`:'<p class="note">تظهر الأسماء بعد تسجيل أول حصة.</p>'}</section></div>
   <section><h2>جميع الطلاب</h2><table><thead><tr><th>الطالب</th><th>الحضور</th><th>الحفظ</th><th>المراجعة</th><th>النقاط</th></tr></thead><tbody>${R.map(({st,s})=>`<tr><th>${esc(st.name)}</th><td>${s.rate===null?'—':`${ar(s.rate*100)}٪<span class="meter"><i style="width:${s.rate*100}%"></i></span>`}</td><td>${fmtPages(s.h)}</td><td>${fmtPages(s.rev)}</td><td>${ar(s.pts)}</td></tr>`).join('')}</tbody></table>
   <p class="note" style="margin-top:12px">النقاط: الحضور ٢ والتأخر ١، والحفظ حتى ٥، وكل مراجعة حتى ٣، والمراجعة في البيت ١.</p></section></main>`; }
 
 /* ---------- الإعدادات ---------- */
-const vManage=()=>head('<div class="hero"><div><h1>الإعدادات</h1></div></div>')+`<main class="in"><form class="sets" data-form="settings">
+const vManage=()=>head('<div class="hero"><div><h1>الإعدادات</h1></div></div>')+`<main class="in"><div class="pair"><section><h2>الحلقة</h2><form class="sets" data-form="settings">
   <label class="f">اسم المسجد أو المجمع<input id="s-mosque" name="mosque" maxlength="80" value="${esc(S.settings.mosque)}"></label>  <label class="f">رمز الدولة لأرقام الجوال<input id="s-cc" name="cc" inputmode="numeric" maxlength="4" value="${esc(S.settings.cc||'966')}"></label>
   <div class="f"><h3>الحلقات ومعلموها</h3><div class="gl">${groups().map((g,i)=>`<div><input id="g-${i}" data-g="${esc(g.id)}" maxlength="60" aria-label="اسم الحلقة" value="${esc(g.name)}"><input id="gt-${i}" data-t="${esc(g.id)}" maxlength="80" aria-label="اسم المعلم" placeholder="اسم المعلم" value="${esc(teacherOf(g.id))}">${groups().length>1?`<button type="button" class="btn bad" data-act="delgroup" data-g="${esc(g.id)}">حذف</button>`:''}</div>`).join('')}</div><button type="button" class="link" data-act="addgroup" style="justify-self:start">إضافة حلقة</button></div>
-  <button class="btn main" style="justify-self:start">حفظ الإعدادات</button></form>
-  <section><h2>النسخة الاحتياطية</h2><p class="note">ملف واحد فيه كل الطلاب والسجلات. احفظه دوريًا، ويمكن استعادته هنا أو في نسخة الخادم.</p><div class="acts" style="margin-top:10px"><button class="btn" data-act="backup">تنزيل نسخة</button><label class="btn" tabindex="0">استعادة من ملف<input id="restore" type="file" accept=".json,application/json" hidden></label></div></section>
-  ${hosted()?`<section><h2>كلمة المرور</h2><form class="sets" data-form="password"><label class="f">الحالية<input type="password" name="old" autocomplete="current-password" required></label><label class="f">الجديدة<small>٨ خانات على الأقل</small><input type="password" name="password" minlength="8" autocomplete="new-password" required></label><div class="acts"><button class="btn">تغيير كلمة المرور</button><button type="button" class="btn bad" data-act="logout">تسجيل الخروج</button></div></form></section>`:''}</main>`;
+  <button class="btn main" style="justify-self:start">حفظ الإعدادات</button></form></section><div>
+  <section><h2>النسخة الاحتياطية</h2><p class="note">ملف واحد فيه كل الطلاب والسجلات. احفظه دوريًا، ويمكن استعادته من هنا.</p><div class="acts" style="margin-top:10px"><button class="btn" data-act="backup">تنزيل نسخة</button><label class="btn" tabindex="0">استعادة من ملف<input id="restore" type="file" accept=".json,application/json" hidden></label></div></section>
+  ${hosted()?`<section><h2>كلمة المرور</h2><form class="sets" data-form="password"><label class="f">الحالية<input type="password" name="old" autocomplete="current-password" required></label><label class="f">الجديدة<small>٨ خانات على الأقل</small><input type="password" name="password" minlength="8" autocomplete="new-password" required></label><div class="acts"><button class="btn">تغيير كلمة المرور</button><button type="button" class="btn bad" data-act="logout">تسجيل الخروج</button></div></form></section>`:''}</div></div></main>`;
 
 /* ---------- صفحة ولي الأمر ---------- */
 function vKid(d,preview){ const k=d.kids[ui.kid]||d.kids[0], st=k.student, log=k.log, T=today(), e=Object.fromEntries(log)[T], sig=k.signals[T]||{}, p=progress(memory(st,log).mem), last=[...log].reverse().find(([,x])=>recited(x)), after=recited(e)?'9':T, g=(d.settings.groups||[]).find(x=>x.id===st.group), tch=g?.teacher||d.settings.teacher;
@@ -109,7 +110,7 @@ const vLogin=()=>gate(`<h2>دخول المعلم</h2><form data-form="login">${f
 /* ---------- الرسم ---------- */
 function render(){ const a=document.activeElement, id=app.contains(a)&&a.id, dirty=id&&/^(s-|g-|i-)/.test(id); if(dirty&&ui.painted===ui.view+ui.tab) return; // لا نقطع الكتابة
   let caret; try{ caret=id&&a.selectionStart; }catch{}
-  ui.painted=ui.view+ui.tab; document.body.className=ui.view==='kid'?'kid':ui.view==='app'?'':'nobar';
+  ui.painted=ui.view+ui.tab; document.body.className=ui.view==='kid'?'kid':ui.view==='app'?'desk':'nobar';
   app.innerHTML=ui.view==='load'?`<p class="wait">${ui.err?esc(ui.err):S.slow?'الاتصال بطيء، ما زلنا نحاول فتح الحلقة':'جارٍ فتح الحلقة'}</p>`:ui.view==='start'?vStart():ui.view==='login'?vLogin():ui.view==='kid'?vKid(kidData):({today:vToday,students:ui.sid?vStudent:vStudents,reports:vReports,manage:vManage}[ui.tab])()+foot;
   if(id){ const n=document.getElementById(id); n?.focus({preventScroll:true}); try{ if(caret!=null) n.setSelectionRange(caret,caret); }catch{} } }
 let queued=0, down=false; addEventListener('pointerdown',()=>down=true,true); for(const x of ['pointerup','pointercancel']) addEventListener(x,()=>setTimeout(()=>down=false,60),true);
@@ -120,8 +121,8 @@ Store.changed=later; Store.failed=m=>toast(m); Store.needLogin=()=>{ if(ui.view!
 function rows(){ const r=$('#rows'); if(r) r.innerHTML=ui.tab==='today'?todayRows():studentRows(); }
 function refreshRow(id){ const r=[...document.querySelectorAll('#rows .row')].find(x=>x.dataset.sid===id); if(r&&ui.tab==='today'){ const act=document.activeElement, a=r.contains(act)&&act.dataset.a; r.outerHTML=rowHTML(S.students[id]); if(a) [...document.querySelectorAll('#rows .row')].find(x=>x.dataset.sid===id)?.querySelector(`[data-a="${a}"]`).focus(); $('#tally').innerHTML=tally(); } }
 let tt; function toast(text,html=''){ const t=$('#toast'); t.innerHTML=`<span>${esc(text)}</span>${html}`; (dlg.open?dlg:document.body).append(t); clearTimeout(tt); tt=setTimeout(()=>t.textContent='',html?9000:4000); }
-function route(){ if(!groups().some(g=>g.id===ui.group)) ui.group=''; if(!route.on){ route.on=1; try{ const v=localStorage['halaqah.group']; if(groups().some(g=>g.id===v)) ui.group=v; }catch{} } const h=location.hash.slice(1); if(h.startsWith('p-')&&h.slice(2)!==kidCode&&hosted()) return location.reload(); ui.q=''; if(h.startsWith('s-')){ ui.tab='students'; ui.sid=h.slice(2); } else { ui.sid=''; ui.tab=TABS.some(t=>t[0]===h)?h:'today'; } }
-addEventListener('hashchange',()=>{ if(ui.view!=='app') return; if(dlg.open) dlg.close(); route(); document.activeElement?.blur(); fresh(); render(); scrollTo(0,0); });
+function route(){ if(!groups().some(g=>g.id===ui.group)) ui.group=''; if(!route.on){ route.on=1; try{ const v=localStorage['halaqah.group']; if(groups().some(g=>g.id===v)) ui.group=v; }catch{} } const h=location.hash.slice(1); if(h.startsWith('p-')&&h.slice(2)!==kidCode&&hosted()) return location.reload(); ui.q=''; if(h.startsWith('t-')){ if(S.mode==='fire') ui.take=h.slice(2); history.replaceState(null,'','#students'); ui.tab='students'; ui.sid=''; } else if(h.startsWith('s-')){ ui.tab='students'; ui.sid=h.slice(2); } else { ui.sid=''; ui.tab=TABS.some(t=>t[0]===h)?h:'today'; } }
+addEventListener('hashchange',()=>{ if(ui.view!=='app') return; if(dlg.open) dlg.close(); route(); document.activeElement?.blur(); fresh(); render(); scrollTo(0,0); if(ui.take) openTake(ui.take); });
 
 /* ---------- النوافذ ---------- */
 function show(title,sub,body,foot,form){ dialog=form||null; document.body.append($('#toast')); const was=dlg.open, y=dlg.scrollTop, f=document.activeElement?.dataset?.k;
@@ -158,16 +159,29 @@ const planFields=(s={})=>`<label class="ln"><span>حفظ جديد</span><select 
 const groupLabel=g=>g.teacher&&!g.name.includes(g.teacher)?`${g.name} (${g.teacher})`:g.name;
 const groupField=v=>`<label class="f">الحلقة<select name="group">${groups().map(g=>`<option value="${esc(g.id)}" ${v===g.id?'selected':''}>${esc(groupLabel(g))}</option>`).join('')}</select></label>`;
 const ayahOpts=(s,a)=>s?Array.from({length:SURAHS[s-1][1]},(_,i)=>`<option value="${i+1}" ${i+1===a?'selected':''}>${ar(i+1)}</option>`).join(''):'<option value="">—</option>';
-function openStudent(st){ const had=!!st?.start; show(st?'تعديل بيانات الطالب':'إضافة طالب',st?.name||'',
+function openStudent(st){ ui.edit=st?.id||''; const had=!!st?.start; show(st?'تعديل بيانات الطالب':'إضافة طالب',st?.name||'',
   sec('بيانات الطالب',`<label class="f">الاسم الثلاثي<input name="name" id="f-name" maxlength="80" autocomplete="off" required value="${esc(st?.name)}"></label>
     <label class="f">رقم جوال ولي الأمر<input name="phone" id="f-phone" class="tel" type="tel" inputmode="tel" lang="en" dir="ltr" autocomplete="off" maxlength="20" placeholder="0501234567" aria-describedby="f-phone-h" value="${esc(latin(st?.phone))}"><small id="f-phone-h">اكتبه بالأرقام الإنجليزية، مثل <bdi dir="ltr">0501234567</bdi></small></label>${groupField(st?.group||ui.group)}`)+
   sec('محفوظه الحالي',dirField(st||{})+`<div class="f"><b>هل يحفظ شيئًا قبل التسجيل؟</b>${choice('had',had?'1':'0',[['0','لا، يبدأ من الأول'],['1','نعم، يحفظ']])}</div>
     <div class="last" ${had?'':'hidden'}><b>آخر موضع وصل إليه</b><div class="two"><label class="f">السورة<select name="ss" data-k="ss">${SURAHS.map((x,i)=>`<option value="${i+1}" ${(st?.start?.[0]||78)===i+1?'selected':''}>${ar(i+1)}. ${x[0]}</option>`).join('')}</select></label><label class="f">الآية<select name="sa">${ayahOpts(st?.start?.[0]||78,st?.start?.[1]||40)}</select></label></div></div>`)+
   sec('ورده في كل حصة',planFields(st))+`<p class="pv" id="pv" aria-live="polite"></p><p class="err" role="alert"></p>`,
-  `<button class="btn main">${st?'حفظ التعديلات':'إضافة الطالب'}</button>${st?'<button type="button" class="btn bad" data-act="delst">حذف الطالب</button>':'<button type="button" class="btn" data-act="close">إلغاء</button>'}`,'student'); preview(); }
+  `<button class="btn main">${st?'حفظ التعديلات':'إضافة الطالب'}</button>${st?'':''}<button type="button" class="btn" data-act="close">إلغاء</button>`,'student'); preview(); }
+// نقل الطالب: داخل حلقات المعلم مباشرة، أو إلى معلم آخر برابط استلام
+const stActs=st=>[['edit','تعديل البيانات','الاسم والجوال والورد والمحفوظ'],['move','نقل إلى حلقة أخرى','مع سجل حفظه وحضوره كاملًا'],['delst','حذف الطالب','حذف نهائي مع سجله']];
+const toStudents=()=>{ if(location.hash==='#students') render(); else location.hash='students'; };
+const moveLink=o=>`${location.origin}${location.pathname}#t-${o.code}`;
+function openMove(st){ const own=groups().filter(g=>g.id!==st.group), other=S.mode==='fire'; ui.edit=st.id;
+  if(!own.length&&!other) return show('نقل '+st.name,'','<p>لا توجد حلقة أخرى. أضف حلقة من الإعدادات، ثم انقل الطالب إليها.</p>','<button type="button" class="btn" data-act="close">إغلاق</button>');
+  show('نقل '+st.name,'من '+groupName(st.group),`<label class="f">إلى أين ينتقل؟<select name="to">${own.map(g=>`<option value="${esc(g.id)}">${esc(groupLabel(g))}</option>`).join('')}${other?'<option value="*">معلم آخر له حساب مستقل</option>':''}</select></label>
+  ${other?`<p class="note">عند النقل إلى معلم آخر يظهر لك رابط ترسله إليه. ينتقل الطالب بسجله كاملًا عندما يفتح الرابط ويقبله، ويبقى رابط ولي الأمر كما هو. ويمكنك إلغاء النقل قبل أن يستلمه.</p>`:''}<p class="err" role="alert"></p>`,'<button class="btn main">نقل الطالب</button><button type="button" class="btn" data-act="close">إلغاء</button>','move'); }
+function moveSent(o){ const link=moveLink(o), text=`السلام عليكم ورحمة الله وبركاته\nنقلت إليك الطالب ${o.name} مع سجل حفظه. افتح الرابط وأنت داخل بحسابك في تطبيق حلقة، ثم اضغط استلام:\n${link}`;
+  show('أرسل الرابط إلى المعلم',o.name,`<p>بقيت خطوة واحدة: أرسل هذا الرابط إلى المعلم الجديد ليستلم الطالب.</p><p class="pv"><bdi dir="ltr" style="word-break:break-all">${esc(link)}</bdi></p>`,`<a class="btn main" target="_blank" rel="noopener" href="${esc('https://wa.me/?text='+encodeURIComponent(text))}">إرسال بواتساب</a><button type="button" class="btn" data-act="copy" data-t="${esc(link)}">نسخ الرابط</button><button type="button" class="btn" data-act="close">إغلاق</button>`); }
+async function openTake(code){ ui.take=''; try{ const m=await Store.back.peek(code);
+  show('استلام طالب',m.student.name,`<p>نقله إليك <b>${esc(m.teacher||'معلم آخر')}</b>${m.group?` من ${esc(m.group)}`:''}، ومعه سجل ${plural(m.log.length,'يوم واحد','يومين','أيام','يومًا')}.</p><input type="hidden" name="code" value="${esc(code)}">${groupField(ui.group)}<p class="err" role="alert"></p>`,'<button class="btn main">استلام الطالب</button><button type="button" class="btn" data-act="close">لاحقًا</button>','take'); }catch(e){ show('استلام طالب','',`<p>${esc(e.message)}</p>`,'<button type="button" class="btn" data-act="close">إغلاق</button>'); } }
+const pendingMoves=()=>S.settings.out?.length?`<section class="panel wait-out"><h2>بانتظار استلام المعلم الآخر</h2><ul class="warn">${S.settings.out.map(o=>`<li><b>${esc(o.name)}</b><span class="note">نُقل ${shortDate(o.at)}</span><button class="btn" data-act="sentmove" data-c="${esc(o.code)}">إرسال الرابط</button><button class="btn bad" data-act="undo" data-c="${esc(o.code)}">إلغاء النقل</button></li>`).join('')}</ul></section>`:'';
 const startOf=f=>f.had.value==='1'?[+f.ss.value,+f.sa.value]:null;
 function preview(){ const f=dlg.querySelector('form'), el=$('#pv'); if(!el) return; f.querySelector('.last').hidden=f.had.value!=='1';
-  const st={...planOf(f),start:startOf(f)}, w=wird(st,[]); el.innerHTML=`<b>${ui.sid?'ورده من هذا الموضع':'أول ورد له'}:</b> ${w.h?fmtRange(w.h):'أتم الحفظ، ووِرده مراجعة'}${st.start?`<br><b>محفوظه:</b> ${fmtPages(progress(memory(st,[]).mem).pages)}`:''}`; }
+  const st={...planOf(f),start:startOf(f)}, w=wird(st,[]); el.innerHTML=`<b>${ui.edit?'ورده من هذا الموضع':'أول ورد له'}:</b> ${w.h?fmtRange(w.h):'أتم الحفظ، ووِرده مراجعة'}${st.start?`<br><b>محفوظه:</b> ${fmtPages(progress(memory(st,[]).mem).pages)}`:''}`; }
 const openBulk=()=>show('إضافة قائمة أسماء','',sec('الأسماء',`<label class="f">كل طالب في سطر، وبعده جوال ولي أمره<textarea name="names" id="f-names" rows="7" placeholder="عبدالله محمد 0501234567&#10;سعد إبراهيم 0507654321"></textarea><small>الأرقام بالإنجليزية، ويمكن ترك الجوال وإضافته لاحقًا</small></label>${groupField(ui.group)}`)+sec('الورد في كل حصة، للجميع',dirField({})+planFields())+`<p class="note">بعد الإضافة، افتح ملف من يحفظ من قبل وحدّد آخر موضع وصل إليه.</p><p class="err" role="alert"></p>`,'<button class="btn main">إضافة الطلاب</button><button type="button" class="btn" data-act="close">إلغاء</button>','bulk');
 
 async function save(name,text,type){ try{ if(hosted()){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); } else if(downloads) await downloads.save({filename:name,data:new Blob([text],{type})}); else if(await copy(text)) toast('التنزيل غير متاح هنا، فنُسخ المحتوى'); }catch{ toast('لم يُحفظ الملف'); } }
@@ -181,11 +195,15 @@ const A={
   rec(b,sid){ openRec(b.dataset.id||sid); },
   day(b){ const n=+b.dataset.n; ui.date=n?addDays(ui.date,n):today(); render(); },
   allp(){ let n=0; for(const s of inGroup()){ const e=entryOf(s.id,ui.date); if(e?.a) continue; Store.saveEntry(s.id,ui.date,{...(e||{}),a:sigOf(s.id,ui.date)?.excuse?'e':'p'}); n++; } render(); toast(n?'حُضّر '+plural(n,'طالب واحد','طالبان','طلاب','طالبًا'):'الجميع مُحضَّرون'); },
-  left(){ ui.left=!ui.left; render(); }, send:openSend, add(){ openStudent(); }, bulk:openBulk, edit(){ openStudent(S.students[ui.sid]); }, close(){ dlg.close(); }, yes(){ const f=ask.fn; dlg.close(); f(); },
+  left(){ ui.left=!ui.left; render(); }, send:openSend, add(){ openStudent(); }, bulk:openBulk, edit(b){ openStudent(S.students[b.dataset.id]); }, close(){ dlg.close(); }, yes(){ const f=ask.fn; dlg.close(); f(); },
   async copy(b){ if(await copy(b.dataset.t)) toast('نُسخ'); },
   preview(){ const st=S.students[ui.sid]; ui.kid=0; show('كما يراها ولي الأمر','',`<div style="margin:-16px -18px">${vKid({settings:S.settings,kids:[{student:st,log:logOf(st.id),signals:S.signals[st.id]||{}}]},true)}</div>`); },
   newcode(){ const st=S.students[ui.sid]; ask('إصدار رابط جديد','سيتوقف الرابط الحالي عن العمل، وترسل لولي الأمر الرابط الجديد.','إصدار رابط جديد',()=>{ Store.saveStudent({...st,code:rid(12)}); render(); toast('صدر رابط جديد'); }); },
-  delst(){ const st=S.students[ui.sid]; ask('حذف '+st.name,'سيُحذف الطالب وسجل حفظه وحضوره. لا يمكن التراجع.','حذف الطالب',()=>{ Store.deleteStudent(st.id); location.hash='students'; }); },
+  opts(b,sid){ const st=S.students[sid]; show(st.name,groupName(st.group),`<div class="menu">${stActs(st).map(([a,n,d])=>`<button type="button" class="${a==='delst'?'bad':''}" data-act="${a}" data-id="${esc(sid)}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>`); },
+  delst(b){ const st=S.students[b.dataset.id]; ask('حذف '+st.name,'سيُحذف الطالب وسجل حفظه وحضوره، ويتوقف رابط ولي أمره. لا يمكن التراجع. إن كان سينتقل إلى معلم آخر فاختر «نقل» بدل الحذف.','حذف الطالب',()=>{ Store.deleteStudent(st.id); toStudents(); toast('حُذف '+st.name); }); },
+  move(b){ openMove(S.students[b.dataset.id]); },
+  async undo(b){ b.disabled=true; try{ const n=await Store.back.undo(b.dataset.c); render(); toast('أُلغي النقل، وعاد '+n+' إلى حلقتك'); }catch(e){ b.disabled=false; toast(e.message); } },
+  sentmove(b){ const o=S.settings.out.find(x=>x.code===b.dataset.c); if(o) moveSent(o); },
   clear(){ const d=ui.draft; Store.saveEntry(d.sid,d.date,null); dlg.close(); render(); toast('مُسح تسجيل هذا اليوم'); },
   savenext(){ saveRec(true); },
   datt(b){ ui.draft.a=b.dataset.a; drawRec(); }, mk(b){ const st=S.students[ui.draft.sid],f=st.dir==='up'?[1,1]:[114,1]; ui.draft.p[b.dataset.t]={on:true,f,t:[f[0],SURAHS[f[0]-1][1]],m:0,g:3,auto:true,pick:true}; drawRec(); },
@@ -222,10 +240,13 @@ const F={
   settings(){ syncSettings(); Store.saveSettings(S.settings); document.activeElement.blur(); render(); toast('حُفظت الإعدادات'); },
   async password(f){ if(f.password.value.length<8) throw Error('كلمة المرور ٨ خانات على الأقل'); fire?await fire.password(f.old.value,f.password.value):await call('POST','password',{old:f.old.value,password:f.password.value}); f.reset(); toast('تغيّرت كلمة المرور'); },
   rec(){ saveRec(false); },
-  student(f){ const name=f.name.value.trim(); if(!name) throw Error('اكتب اسم الطالب.'); const phone=latin(f.phone.value).trim(); if(phone&&!phoneOf(phone,S.settings.cc)) throw Error('رقم الجوال غير مكتمل. اكتبه بالإنجليزية مثل 0501234567.'); const old=ui.sid&&S.students[ui.sid];
+  student(f){ const name=f.name.value.trim(); if(!name) throw Error('اكتب اسم الطالب.'); const phone=latin(f.phone.value).trim(); if(phone&&!phoneOf(phone,S.settings.cc)) throw Error('رقم الجوال غير مكتمل. اكتبه بالإنجليزية مثل 0501234567.'); const old=ui.edit&&S.students[ui.edit];
     const st={...(old||{id:rid(8),code:rid(12)}),name,phone,...planOf(f),start:startOf(f)}; Store.saveStudent(st); dlg.close(); render(); toast(old?'حُفظت بيانات '+name:'أُضيف '+name); },
   bulk(f){ const L=f.names.value.split('\n').map(l=>{ const m=latin(l).match(/[+\d][\d\s-]{7,}$/); return {name:(m?l.slice(0,m.index):l).replace(/[،,\t]+$/,'').trim().slice(0,80),phone:m?m[0].trim():''}; }).filter(x=>x.name); if(!L.length) throw Error('اكتب اسمًا واحدًا على الأقل.');
     const plan=planOf(f); Store.saveStudents(L.map(x=>({id:rid(8),code:rid(12),...x,...plan,start:null}))); dlg.close(); render(); toast('أُضيف '+plural(L.length,'طالب واحد','طالبان','طلاب','طالبًا')); },
+  async move(f){ const st=S.students[ui.edit], to=f.to.value; if(to!=='*'){ Store.saveStudent({...st,group:to}); dlg.close(); render(); return toast(`نُقل ${st.name} إلى ${groupName(to)}`); }
+    if(!navigator.onLine) throw Error('النقل إلى معلم آخر يحتاج إلى اتصال.'); const o=await Store.back.give(st); toStudents(); moveSent(o); },
+  async take(f){ if(!navigator.onLine) throw Error('الاستلام يحتاج إلى اتصال.'); const n=await Store.back.take(f.code.value,f.group.value); dlg.close(); toStudents(); toast('استلمت الطالب '+n); },
   async excuse(f){ if(!f.excuse.value.trim()||!f.date.value) throw Error('اختر اليوم واكتب السبب.'); if(await signal({date:f.date.value,excuse:f.excuse.value.trim()})){ dlg.close(); render(); toast('وصل استئذانكم إلى المعلم'); } },
 };
 const planOf=f=>({group:f.group.value,dir:f.dir.value,size:+f.size.value,near:+f.near.value,far:+f.far.value});
@@ -234,8 +255,8 @@ document.addEventListener('submit',async ev=>{ ev.preventDefault(); const f=ev.t
 setInterval(()=>{ if(today()!==lastDay){ if(ui.date===lastDay) ui.date=today(); lastDay=today(); if(!dlg.open) render(); } },30000);
 
 /* ---------- التشغيل ---------- */
-async function openFire(){ wipe(); S.mode='fire'; const b=fire.back(S,{failed:m=>toast(m),changed:()=>Store.changed(),statusChanged:()=>Store.statusChanged(),putEntry,logOf,phoneOf}); Store.back=b;
-  try{ await b.start(); ui.view=S.settings?'app':'start'; route(); }catch(e){ ui.view='load'; ui.err=e.message; } render(); }
+async function openFire(){ wipe(); S.mode='fire'; const b=fire.back(S,{failed:m=>toast(m),changed:()=>Store.changed(),statusChanged:()=>Store.statusChanged(),putEntry,logOf,phoneOf,rid,today}); Store.back=b;
+  try{ await b.start(); ui.view=S.settings?'app':'start'; route(); }catch(e){ ui.view='load'; ui.err=e.message; } render(); if(ui.take&&ui.view==='app') openTake(ui.take); }
 async function bootFire(){ render(); try{
   if(location.hash.startsWith('#p-')){ kidCode=location.hash.slice(3); S.mode='kid'; S.settings={}; parentApi=await import('./parent.js'); await loadKid(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadKid().catch(()=>{}); }); return; }
   fire??=await import('./teacher.js'); if(await fire.user()) return await openFire(); ui.view='login';
