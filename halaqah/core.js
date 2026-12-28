@@ -102,6 +102,6 @@ function report(st,log,k,set,link){
   const w=wird(st,log,addDays(k,1)), H=['h','r','b'].filter(t=>w[t]).map(t=>`• ${PARTS[t]}: ${fmtRange(w[t])}`);
   if(H.length) L.push('','*المطلوب للحصة القادمة*',...H);
   if(link) L.push('','صفحة المتابعة: '+link);
-  L.push('',[set.teacher&&'المعلم: '+set.teacher,set.mosque].filter(Boolean).join('، ')); return L.join('\n').trim();
+  L.push('',[(x=>x&&'المعلم: '+x)(set.groups?.find(g=>g.id===st.group)?.teacher||set.teacher),set.mosque].filter(Boolean).join('، ')); return L.join('\n').trim();
 }
 if(typeof module!=='undefined') module.exports={wird,memory,progress,pagesIn,fmtRange,fmtPages,points,summary,concerns,phoneOf,report,validRange,eachAyah,gid,PAGE_OF,JUZ_OF,dayKey,addDays,longDate,take};
