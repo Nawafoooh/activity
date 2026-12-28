@@ -15,7 +15,7 @@ const Store={ changed(){}, statusChanged(){}, needLogin(){}, failed(){}, back:nu
   saveStudents(L){ if(!this.back?.students) return L.forEach(s=>this.saveStudent(s)); for(const s of L) S.students[s.id]=s; this.back.students(L); },
   deleteStudent(id){ const old=S.students[id], log=logOf(id); delete S.students[id]; delete S.logs[id]; delete S.signals[id]; delete sorted[id]; this.back?.remove(id,old,log); },
   saveEntry(sid,d,e){ putEntry(sid,d,e); this.back?.entry(sid,d,e); },
-  async importAll(b){ S.settings=b.settings; for(const s of b.students) S.students[s.id]=s; for(const [s,d,e] of b.entries) if(e) putEntry(s,d,e); await this.back?.many(b); },
+  async importAll(b){ const {rec,out,...own}=b.settings; b={...b,settings:own}; S.settings={...S.settings,...own}; for(const s of b.students) S.students[s.id]=s; for(const [s,d,e] of b.entries) if(e) putEntry(s,d,e); await this.back?.many(b); },
 };
 
 /* ---------- الخادم ---------- */
