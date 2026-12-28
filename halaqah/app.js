@@ -34,6 +34,20 @@ function head(hero){ return `<header class="top"><div class="in"><div class="bar
   ${S.mode==='demo'?`<div class="demo"><div class="in"><p>هذه أسماء وبيانات تجريبية للاطلاع، ولا يُحفظ ما تغيّره فيها.</p><button class="btn main" data-act="begin">ابدأ بحلقتك</button></div></div>`:''}`; }
 const groupSel=()=>groups().length>1?`<select id="group" aria-label="الحلقة"><option value="">كل الحلقات</option>${groups().map(g=>`<option value="${esc(g.id)}" ${ui.group===g.id?'selected':''}>${esc(groupLabel(g))}</option>`).join('')}</select>`:'';
 
+/* ---------- التثبيت كتطبيق والمظهر ---------- */
+const keep=(k,v)=>{ try{ if(v===undefined) return localStorage['halaqah.'+k]||''; v?localStorage['halaqah.'+k]=v:localStorage.removeItem('halaqah.'+k); }catch{} return ''; };
+const web=!!$('meta[name=halaqah-firebase]'), ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const installed=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true, atKid=()=>location.hash.startsWith('#p-');
+let promptIt=null; const theme=v=>{ if(v) document.documentElement.dataset.theme=v; else delete document.documentElement.dataset.theme; };
+if(web){ theme(keep('theme')); if(!(ios&&atKid())){ const l=document.createElement('link'); l.rel='manifest'; l.href='manifest.webmanifest'; document.head.append(l); } // صفحة ولي الأمر على آيفون تُثبَّت برابطها نفسه
+  navigator.serviceWorker?.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+  addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); promptIt=e; });
+  addEventListener('appinstalled',()=>{ promptIt=null; keep('kid',atKid()?location.hash.slice(3):''); keep('ins','1'); document.querySelectorAll('.ins').forEach(x=>x.remove()); }); }
+const insBar=()=>web&&!installed()&&!keep('ins')&&matchMedia('(max-width:999px)').matches?`<div class="ins"><img src="icon-192.png" alt="" width="42" height="42"><p>ثبّت «حلقة» على جوالك</p><button class="btn main" data-act="install">تثبيت</button><button class="x" data-act="noins" aria-label="إخفاء">×</button></div>`:'';
+const insSec=()=>web?`<section><h2>التطبيق على الجوال</h2>${installed()?'<p class="note">التطبيق مثبّت على هذا الجهاز.</p>':'<p class="note">ثبّته ليظهر بأيقونته بين تطبيقاتك ويفتح بملء الشاشة.</p><div class="acts" style="margin-top:10px"><button class="btn main" data-act="install">تثبيت التطبيق</button></div>'}</section>`:'';
+function howInstall(){ const L=ios?['افتح هذه الصفحة في متصفح سفاري','اضغط زر المشاركة، وهو مربع يخرج منه سهم إلى الأعلى','اختر «إضافة إلى الشاشة الرئيسية»','اضغط «إضافة»']:['افتح هذه الصفحة في متصفح كروم','اضغط قائمة المتصفح، وهي ثلاث نقاط في الأعلى','اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»','اضغط «تثبيت»'];
+  show('تثبيت التطبيق','',`<ol class="steps">${L.map(x=>`<li><span>${x}</span></li>`).join('')}</ol>`,'<button type="button" class="btn main" data-act="close">فهمت</button>','install'); }
+
 /* ---------- حلقة اليوم ---------- */
 function rowHTML(st){ const k=ui.date,e=entryOf(st.id,k),g=sigOf(st.id,k),done=recited(e), w=done?null:wird(st,logOf(st.id),k);
   const line=done?`<span class="done">${['h','r','b'].filter(t=>e[t]).map(t=>`${{h:'الحفظ',r:'القريبة',b:'البعيدة'}[t]}: ${GRADES[e[t].g].n}`).join('، ')}</span>`:`<span>${w.h?'ورده: '+fmtRange(w.h):w.b||w.r?'ختم الحفظ، ووِرده مراجعة':'—'}</span>`;
@@ -46,7 +60,7 @@ function todayRows(){ const q=plain(ui.q.trim()); const L=inGroup().filter(s=>(!
 function vToday(){ const is=ui.date===today();
   return head(`<div class="hero day"><div><h1>${is?'حلقة اليوم':'حلقة '+hijri(ui.date,{weekday:'long'})}</h1><p>${longDate(ui.date)}</p><p class="greg">${miladi(ui.date)}</p></div>
   <div class="daynav"><button data-act="day" data-n="-1">اليوم السابق</button>${is?'':`<button data-act="day" data-n="1">اليوم التالي</button><button data-act="day" data-n="0">العودة إلى اليوم</button>`}</div></div>`)+
-  `<main class="in"><div class="line"><div class="tally" id="tally">${tally()}</div>
+  `<main class="in">${insBar()}<div class="line"><div class="tally" id="tally">${tally()}</div>
   <div class="acts"><button class="btn" data-act="allp">تحضير الباقين</button><button class="btn" data-act="send">إرسال التقارير</button><button class="btn" data-act="left" aria-pressed="${ui.left}">${ui.left?'عرض الجميع':'من لم يُسمّع'}</button></div></div>
   <div class="tools"><input id="q" type="search" placeholder="ابحث باسم الطالب" aria-label="ابحث باسم الطالب" value="${esc(ui.q)}">${groupSel()}</div>
   <ul id="rows">${todayRows()}</ul></main>`; }
@@ -89,17 +103,17 @@ const vManage=()=>head('<div class="hero"><div><h1>الإعدادات</h1></div>
   <label class="f">اسم المسجد أو المجمع<input id="s-mosque" name="mosque" maxlength="80" value="${esc(S.settings.mosque)}"></label>  <label class="f">رمز الدولة لأرقام الجوال<input id="s-cc" name="cc" inputmode="numeric" maxlength="4" value="${esc(S.settings.cc||'966')}"></label>
   <div class="f"><h3>الحلقات ومعلموها</h3><div class="gl">${groups().map((g,i)=>`<div><input id="g-${i}" data-g="${esc(g.id)}" maxlength="60" aria-label="اسم الحلقة" value="${esc(g.name)}"><input id="gt-${i}" data-t="${esc(g.id)}" maxlength="80" aria-label="اسم المعلم" placeholder="اسم المعلم" value="${esc(teacherOf(g.id))}">${groups().length>1?`<button type="button" class="btn bad" data-act="delgroup" data-g="${esc(g.id)}">حذف</button>`:''}</div>`).join('')}</div><button type="button" class="link" data-act="addgroup" style="justify-self:start">إضافة حلقة</button></div>
   <button class="btn main" style="justify-self:start">حفظ الإعدادات</button></form></section><div>
-  <section><h2>النسخة الاحتياطية</h2><p class="note">ملف واحد فيه كل الطلاب والسجلات. احفظه دوريًا، ويمكن استعادته من هنا.</p><div class="acts" style="margin-top:10px"><button class="btn" data-act="backup">تنزيل نسخة</button><label class="btn" tabindex="0">استعادة من ملف<input id="restore" type="file" accept=".json,application/json" hidden></label></div></section>
+  ${insSec()}${web?`<section><h2>المظهر</h2><div class="acts">${[['','فاتح'],['dark','داكن'],['auto','حسب الجهاز']].map(([v,n])=>`<button class="btn ${keep('theme')===v?'main':''}" data-act="theme" data-v="${v}" aria-pressed="${keep('theme')===v}">${n}</button>`).join('')}</div></section>`:''}  <section><h2>النسخة الاحتياطية</h2><p class="note">ملف واحد فيه كل الطلاب والسجلات. احفظه دوريًا، ويمكن استعادته من هنا.</p><div class="acts" style="margin-top:10px"><button class="btn" data-act="backup">تنزيل نسخة</button><label class="btn" tabindex="0">استعادة من ملف<input id="restore" type="file" accept=".json,application/json" hidden></label></div></section>
   ${hosted()?`<section><h2>كلمة المرور</h2><form class="sets" data-form="password"><label class="f">الحالية<input type="password" name="old" autocomplete="current-password" required></label><label class="f">الجديدة<small>٨ خانات على الأقل</small><input type="password" name="password" minlength="8" autocomplete="new-password" required></label><div class="acts"><button class="btn">تغيير كلمة المرور</button><button type="button" class="btn bad" data-act="logout">تسجيل الخروج</button></div></form></section>`:''}</div></div></main>`;
 
 /* ---------- صفحة ولي الأمر ---------- */
 function vKid(d,preview){ const k=d.kids[ui.kid]||d.kids[0], st=k.student, log=k.log, T=today(), e=Object.fromEntries(log)[T], sig=k.signals[T]||{}, p=progress(memory(st,log).mem), last=[...log].reverse().find(([,x])=>recited(x)), after=recited(e)?'9':T, g=(d.settings.groups||[]).find(x=>x.id===st.group), tch=g?.teacher||d.settings.teacher;
   return `<header class="top"><div class="in"><div class="bar"><div class="brand">${esc(d.settings.mosque||'الحلقة')}<small>${esc([g&&!(tch&&g.name.includes(tch))&&g.name,tch&&'المعلم: '+tch].filter(Boolean).join('، '))}</small></div>${d.kids.length>1?`<div class="acts">${d.kids.map((x,i)=>`<button data-act="kid" data-n="${i}" class="${x===k?'gold':''}" aria-pressed="${x===k}">${esc(x.student.name)}</button>`).join('')}</div>`:''}</div>
   ${heroProfile(st,p,longDate(T),'')}</div></header>
-  <main class="in"><section style="margin-top:4px"><h2>حصة اليوم</h2>${e?`${e.a?`<p>الحضور: <b>${ATT[e.a]}</b></p>`:''}${recited(e)?resultList(e):''}${e.n?`<p class="say">${esc(e.n)}</p>`:''}`:sig.excuse?`<p>أُرسل استئذانكم: ${esc(sig.excuse)}</p>`:'<p class="note">لم تُسجَّل حصة اليوم بعد.</p>'}</section>
+  <main class="in">${preview?'':insBar()}<section style="margin-top:4px"><h2>حصة اليوم</h2>${e?`${e.a?`<p>الحضور: <b>${ATT[e.a]}</b></p>`:''}${recited(e)?resultList(e):''}${e.n?`<p class="say">${esc(e.n)}</p>`:''}`:sig.excuse?`<p>أُرسل استئذانكم: ${esc(sig.excuse)}</p>`:'<p class="note">لم تُسجَّل حصة اليوم بعد.</p>'}</section>
   ${!e?.a?.match(/[pl]/)&&last?`<section><h2>آخر تسميع، ${shortDate(last[0])}</h2>${resultList(last[1])}${last[1].n?`<p class="say">${esc(last[1].n)}</p>`:''}</section>`:''}
   <section><h2>المطلوب للحصة القادمة</h2>${wirdList(wird(st,log,after))}<div class="acts" style="margin-top:12px"><button class="btn ${sig.home?'':'main'}" data-act="home" ${preview?'disabled':''}>${sig.home?'سُجّلت مراجعة البيت اليوم (تراجع)':'راجعنا الورد في البيت'}</button><button class="btn" data-act="excuse" ${preview?'disabled':''}>استئذان عن الحضور</button></div></section>
-  <section><h2>آخر ثلاثين يومًا</h2>${figs(summary(log,k.signals,addDays(T,-29)))}</section><section><h2>الحضور</h2>${strip(log)}</section><section><h2>سجل التسميع</h2>${logList(log,15)}</section></main>${foot}`; }
+  <section><h2>آخر ثلاثين يومًا</h2>${figs(summary(log,k.signals,addDays(T,-29)))}</section><section><h2>الحضور</h2>${strip(log)}</section><section><h2>سجل التسميع</h2>${logList(log,15)}</section>${preview?'':insSec()}</main>${foot}`; }
 
 /* ---------- الدخول والبداية ---------- */
 const DEMO_JUZ=Array.from({length:30},(_,i)=>i<30?1:0);
@@ -189,6 +203,9 @@ async function copy(t){ try{ await navigator.clipboard.writeText(t); return true
 
 /* ---------- الأحداث ---------- */
 const A={
+  async install(){ if(!promptIt) return howInstall(); const p=promptIt; promptIt=null; p.prompt(); await p.userChoice.catch(()=>{}); },
+  noins(b){ keep('ins','1'); b.closest('.ins').remove(); toast(atKid()?'تجد التثبيت أسفل الصفحة':'تجد التثبيت في الإعدادات'); },
+  theme(b){ keep('theme',b.dataset.v); theme(b.dataset.v); render(); },
   open(b,sid){ location.hash='s-'+sid; },
   att(b,sid){ const e={...(entryOf(sid,ui.date)||{})}; if(e.a===b.dataset.a) delete e.a; else e.a=b.dataset.a; const go=()=>{ if(e.a==='x'||e.a==='e'){ delete e.h; delete e.r; delete e.b; } Store.saveEntry(sid,ui.date,Object.keys(e).length?e:null); refreshRow(sid); };
     if((e.a==='x'||e.a==='e')&&recited(e)) ask('تغيير الحضور','سُجّل لهذا الطالب تسميع في هذا اليوم. سيُمسح التسميع عند تسجيل غيابه.','مسح التسميع وتغيير الحضور',go); else go(); },
@@ -258,8 +275,8 @@ setInterval(()=>{ if(today()!==lastDay){ if(ui.date===lastDay) ui.date=today(); 
 async function openFire(){ wipe(); S.mode='fire'; const b=fire.back(S,{failed:m=>toast(m),changed:()=>Store.changed(),statusChanged:()=>Store.statusChanged(),putEntry,logOf,phoneOf,rid,today}); Store.back=b;
   try{ await b.start(); ui.view=S.settings?'app':'start'; route(); }catch(e){ ui.view='load'; ui.err=e.message; } render(); if(ui.take&&ui.view==='app') openTake(ui.take); }
 async function bootFire(){ render(); try{
-  if(location.hash.startsWith('#p-')){ kidCode=location.hash.slice(3); S.mode='kid'; S.settings={}; parentApi=await import('./parent.js'); await loadKid(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadKid().catch(()=>{}); }); return; }
-  fire??=await import('./teacher.js'); if(await fire.user()) return await openFire(); ui.view='login';
+  if(location.hash.startsWith('#p-')){ kidCode=location.hash.slice(3); S.mode='kid'; S.settings={}; parentApi=await import('./parent.js'); await loadKid(); if(keep('kid')) keep('kid',kidCode); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadKid().catch(()=>{}); }); return; }
+  fire??=await import('./teacher.js'); if(await fire.user()) return await openFire(); const k=installed()&&!location.hash&&keep('kid'); if(k){ location.hash='p-'+k; return location.reload(); } ui.view='login';
   }catch(e){ ui.view='load'; ui.err=e.status?e.message:'لا يوجد اتصال. أعد فتح الصفحة.'; console.warn(e); } render(); }
 async function openServer(){ await server.pull(); ui.view='app'; route(); document.activeElement?.blur(); render(); }
 async function loadKid(){ kidData=parentApi?await parentApi.load(kidCode):await call('GET','parent/'+kidCode); if(ui.kid>=kidData.kids.length) ui.kid=0; ui.view='kid'; document.title=kidData.kids[0].student.name; if(!dlg.open) render(); }

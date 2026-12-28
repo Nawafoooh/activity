@@ -1,10 +1,10 @@
 // ربط صفحات المعلم بـ Firebase: الدخول وقاعدة Firestore (تعمل دون اتصال ثم تتزامن)
 import config from './config.js';
 import {initializeApp} from './sdk/firebase-app.js';
-import {getAuth,connectAuthEmulator,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from './sdk/firebase-auth.js';
+import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,connectAuthEmulator,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from './sdk/firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,doc,collection,onSnapshot,setDoc,writeBatch,getDocFromServer,deleteField,terminate,clearIndexedDbPersistence} from './sdk/firebase-firestore.js';
 
-const app=initializeApp(config), auth=getAuth(app), fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const app=initializeApp(config), auth=initializeAuth(app,{persistence:[indexedDBLocalPersistence,browserLocalPersistence]}), fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 if(window.HALAQAH_EMULATOR){ connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true}); connectFirestoreEmulator(fs,'127.0.0.1',8080); }
 
 const MSG={'auth/invalid-credential':'اسم المستخدم أو كلمة المرور غير صحيحة','auth/wrong-password':'اسم المستخدم أو كلمة المرور غير صحيحة','auth/user-not-found':'اسم المستخدم أو كلمة المرور غير صحيحة','auth/invalid-email':'اسم المستخدم بحروف إنجليزية وأرقام دون مسافات','auth/too-many-requests':'محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.','auth/network-request-failed':'لا يوجد اتصال. حاول مرة أخرى.','auth/weak-password':'كلمة المرور ٨ خانات على الأقل','auth/operation-not-allowed':'فعّل الدخول بالبريد وكلمة المرور في إعدادات Firebase.','auth/configuration-not-found':'فعّل خدمة Authentication في مشروع Firebase.','permission-denied':'رفضت القاعدة الحفظ. تأكد من نشر قواعد حلقة في Firebase.','resource-exhausted':'انتهت حصة Firebase المجانية لهذا اليوم.'};
