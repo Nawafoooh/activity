@@ -97,6 +97,7 @@ footer{background:var(--slate);color:#fff}
 footer>div{max-width:1320px;margin:auto;padding:clamp(64px,9vw,120px) var(--gutter) 40px}
 .contact-text{font-weight:300;font-size:clamp(1.35rem,2.6vw,2.1rem);line-height:1.75;max-width:26em;text-wrap:balance}
 .links{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.links:empty{display:none}
 .links a{background:var(--apricot);color:var(--slate);text-decoration:none;font-weight:600;padding:12px 28px;border-radius:99px}
 .links a+a{background:#3A4B69;color:#fff}
 .links a:hover{filter:brightness(1.07)}
@@ -158,8 +159,8 @@ footer :focus-visible{outline-color:var(--apricot)}
 
 <footer><div>
   <p class="contact-text" id="contact">أنا دائماً مفتوح للتعاون في مشاريع التحليل المالي وتطوير أدوات التداول الذكية.</p>
-  <div class="links" id="links"><a href="https://github.com/Nawafoooh" rel="me">GitHub</a></div>
-  <div class="foot"><span id="place">المدينة المنورة، المملكة العربية السعودية</span><span id="pulse"></span></div>
+  <div class="links" id="links"></div>
+  <div class="foot"><span id="place">المدينة المنورة، المملكة العربية السعودية</span></div>
 </div></footer>
 
 <script>
@@ -312,7 +313,8 @@ function parse(md) {
     })),
     contact: text(contact),
     links: [...contact.matchAll(/\[!\[([^\]]*)\]\([^)]*\)\]\((https?:\/\/[^)\s]+)\)/g)].map(m => [m[1], m[2]])
-      .concat([...contact.matchAll(/(?<![!\]])\[([^\]!]+)\]\((https?:\/\/[^)\s]+)\)/g)].map(m => [m[1], m[2]])),
+      .concat([...contact.matchAll(/(?<![!\]])\[([^\]!]+)\]\((https?:\/\/[^)\s]+)\)/g)].map(m => [m[1], m[2]]))
+      .filter(([, u]) => !/^https?:\/\/([^/]+\.)?github\.com/i.test(u)), // لا يُعرض رابط GitHub في الصفحة
     place: tail.split('·').map(s => s.trim()).join('، ')
   };
 }
@@ -331,18 +333,6 @@ let shown = '';
 const show = md => { const p = parse(md); if (p.roles.length && p.about && JSON.stringify(p) !== shown) { shown = JSON.stringify(p); render(p); } };
 fetch(`https://raw.githubusercontent.com/${USER}/${USER}/HEAD/readme.md`)
   .then(r => r.ok ? r.text() : Promise.reject(r.status)).then(show).catch(() => {});
-
-const ago = iso => {
-  const s = (new Date(iso) - Date.now()) / 1000, f = new Intl.RelativeTimeFormat('ar', {numeric: 'auto'});
-  for (const [u, n] of [['year', 31536e3], ['month', 2592e3], ['day', 86400], ['hour', 3600], ['minute', 60]]) if (-s >= n) return f.format(Math.round(s / n), u);
-  return 'الآن';
-};
-const pulse = t => { if (t) $('#pulse').textContent = `آخر عمل على GitHub: ${ago(t)}`; };
-let kept = null; try { kept = sessionStorage.getItem('gh-pushed'); } catch {}
-if (kept) pulse(kept);
-else fetch(`https://api.github.com/users/${USER}/repos?sort=pushed&per_page=1`).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(([r]) => {
-  pulse(r.pushed_at); try { sessionStorage.setItem('gh-pushed', r.pushed_at); } catch {}
-}).catch(() => {});
 })();
 </script>
 </body>
