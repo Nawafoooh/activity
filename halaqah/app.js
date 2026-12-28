@@ -1,0 +1,245 @@
+{
+const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#dlg');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ui={view:'load',tab:'today',date:dayKey(),group:'',left:false,q:'',sid:'',range:30,draft:null,kid:0,err:''};
+let server=null, cloud=null, fire=null, parentApi=null; // وسيلة الحفظ المستخدمة
+let kidData=null, kidCode='', dialog=null, downloads=null, lastDay=dayKey();
+const rid=n=>{ const a='abcdefghjkmnpqrstuvwxyz23456789', out=[]; while(out.length<n) for(const x of crypto.getRandomValues(new Uint8Array(n))) if(x<248&&out.length<n) out.push(a[x%31]); return out.join(''); };
+const today=()=>dayKey(), groups=()=>S.settings?.groups||[], groupName=id=>groups().find(g=>g.id===id)?.name||'';
+const list=()=>Object.values(S.students).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+const inGroup=()=>list().filter(s=>!ui.group||s.group===ui.group);
+const plain=s=>latin(s).replace(/[\u064B-\u0652]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
+const ptsText=n=>plural(n,'نقطة','نقطتان','نقاط','نقطة');
+const recited=e=>!!(e&&(e.h||e.r||e.b));
+
+/* الشمسة: ثلاثون محرابًا، لكل جزء محراب، من أعلى باتجاه القراءة */
+function petal(f){ const q=.0885, w=r=>(r*q).toFixed(1), top=34+40*f, tip=top+15*Math.min(1,f+.25), m=(top+tip)/2+1; return `M${w(34)} -34L${w(top)} ${(-top).toFixed(1)}Q${w(top*.98)} ${(-m).toFixed(1)} 0 ${(-tip).toFixed(1)}Q-${w(top*.98)} ${(-m).toFixed(1)} -${w(top)} ${(-top).toFixed(1)}L-${w(34)} -34Z`; }
+const FULL=petal(1);
+function shamsa(juz,big,label){ let a='',n=juz.filter(x=>x>.995).length;
+  juz.forEach((f,i)=>{ const r=`rotate(${-12*i})`; if(big) a+=`<path class="o" transform="${r}" d="${FULL}"/><circle class="d" transform="${r}" cy="-94" r="${i%5?1:2.2}"/>`; else if(f<.01) a+=`<path class="o" transform="${r}" d="${FULL}" style="stroke-width:1.6"/>`;
+    if(f>=.01) a+=`<path class="${f>.995?'g':'c'}" style="--i:${i}" transform="${r}" d="${petal(f>.995?1:Math.max(.08,f))}"/>`; });
+  if(big) a+=`<circle class="ring" r="30.5"/><path class="ring" style="stroke-width:.6" d="M-19.800 -19.800H19.800V19.800H-19.800ZM0 -28L28 0L0 28L-28 0Z" opacity=".45"/><text y="6" font-size="25" font-weight="600">${ar(n)}</text><text y="17" font-size="8">${n===0||n>10?'جزءًا':n<3?'جزء':'أجزاء'} من ٣٠</text>`+[1,5,10,15,20,25,30].map(j=>{ const t=-(j-1)*12*Math.PI/180; return `<text class="j" x="${(103*Math.sin(t)).toFixed(1)}" y="${(-103*Math.cos(t)+2.5).toFixed(1)}">${ar(j)}</text>`; }).join('');
+  const b=big?110:88; return `<svg class="sh ${big?'big':''}" viewBox="${-b} ${-b} ${2*b} ${2*b}" ${label?`role="img" aria-label="${esc(label)}"`:'aria-hidden="true"'}>${a}</svg>`; }
+const progCache={};
+function prog(st){ const l=logOf(st.id), c=progCache[st.id]; if(c&&c.l===l&&c.st===st) return c.p; const p=progress(memory(st,l).mem); progCache[st.id]={l,st,p}; return p; }
+
+const ICON={today:'<path d="M4 20V10c0-4 4-5 8-8 4 3 8 4 8 8v10zM9 20v-6c0-2 1.500-2.500 3-4 1.500 1.500 3 2 3 4v6"/>',students:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3 3 0 010 6M18 14.500c2 .8 3.500 2.500 3.500 5.500"/>',reports:'<path d="M12 6C9 4 5 4 2.500 5v14c2.500-1 6.500-1 9.500 1 3-2 7-2 9.500-1V5C19 4 15 4 12 6zM12 6v14"/>',manage:'<path d="M12 3l2.600 2.600H18.400V9.400L21 12l-2.600 2.600v3.800h-3.800L12 21l-2.600-2.600H5.600v-3.800L3 12l2.600-2.600V5.600h3.800z"/><circle cx="12" cy="12" r="2.600"/>'};
+const TABS=[['today','حلقة اليوم'],['students','الطلاب'],['reports','التقارير'],['manage','الإعدادات']];
+const foot='<footer><div class="in">المطور <b>نواف الصبحي</b></div></footer>';
+const statusText=()=>S.mode==='demo'?'':S.status==='offline'?'لا يوجد اتصال، وستُحفظ التغييرات عند عودته':S.slow&&S.mode==='cloud'&&!S.settings?'الاتصال بطيء':'';
+function head(hero){ return `<header class="top"><div class="in"><div class="bar"><div class="brand">${esc(S.settings.mosque||'حلقتي')}<small>${esc(statusText()||(S.settings.teacher?'المعلم: '+S.settings.teacher:''))}</small></div>
+  <nav class="tabs" aria-label="الأقسام">${TABS.map(([k,n])=>`<a href="#${k}" ${ui.tab===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</a>`).join('')}</nav></div>${hero}</div></header>
+  ${S.mode==='demo'?`<div class="demo"><div class="in"><p>هذه أسماء وبيانات تجريبية للاطلاع، ولا يُحفظ ما تغيّره فيها.</p><button class="btn main" data-act="begin">ابدأ بحلقتك</button></div></div>`:''}`; }
+const groupSel=()=>groups().length>1?`<select id="group" aria-label="الحلقة"><option value="">كل الحلقات</option>${groups().map(g=>`<option value="${esc(g.id)}" ${ui.group===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:'';
+
+/* ---------- حلقة اليوم ---------- */
+function rowHTML(st){ const k=ui.date,e=entryOf(st.id,k),g=sigOf(st.id,k),done=recited(e), w=done?null:wird(st,logOf(st.id),k);
+  const line=done?`<span class="done">${['h','r','b'].filter(t=>e[t]).map(t=>`${{h:'الحفظ',r:'القريبة',b:'البعيدة'}[t]}: ${GRADES[e[t].g].n}`).join('، ')}</span>`:`<span>${w.h?'ورده: '+fmtRange(w.h):w.b||w.r?'ختم الحفظ، ووِرده مراجعة':'—'}</span>`;
+  return `<li class="row" data-sid="${esc(st.id)}"><button class="who" data-act="open">${shamsa(prog(st).juz)}<span><b>${esc(st.name)}</b>${line}${g?.excuse?`<span class="sig">استأذن ولي أمره: ${esc(g.excuse)}</span>`:''}${g?.home?'<span class="home">راجع ورده في البيت</span>':''}</span></button>
+  <div class="att" role="group" aria-label="حضور ${esc(st.name)}">${Object.entries(ATT).map(([a,n])=>`<button class="${a}" data-act="att" data-a="${a}" aria-pressed="${e?.a===a}">${n}</button>`).join('')}</div>
+  <button class="btn ${done?'':'main'}" data-act="rec">${done?'تعديل':'تسميع'}</button></li>`; }
+function tally(){ const L=inGroup(), E=L.map(s=>entryOf(s.id,ui.date)), came=E.filter(e=>e?.a==='p'||e?.a==='l').length; return `<span><b>${ar(came)}</b>حضروا من ${ar(L.length)}</span><span><b>${ar(E.filter(recited).length)}</b>سمّعوا</span><span><b>${ar(E.filter(e=>e?.a==='x').length)}</b>غائب</span>`; }
+function todayRows(){ const q=plain(ui.q.trim()); const L=inGroup().filter(s=>(!q||plain(s.name).includes(q))&&(!ui.left||(!recited(entryOf(s.id,ui.date))&&!['x','e'].includes(entryOf(s.id,ui.date)?.a))));
+  return L.length?L.map(rowHTML).join(''):`<li class="empty">${list().length?(ui.left&&!q?'لم يبقَ أحد. اكتمل التسميع.':'لا يوجد طالب بهذا الاسم.'):'لم تُضف طلابًا بعد.<br><button class="btn main" data-act="bulk">إضافة الطلاب</button>'}</li>`; }
+function vToday(){ const is=ui.date===today();
+  return head(`<div class="hero day"><div><h1>${is?'حلقة اليوم':'حلقة '+hijri(ui.date,{weekday:'long'})}</h1><p>${longDate(ui.date)}</p><p class="greg">${miladi(ui.date)}</p></div>
+  <div class="daynav"><button data-act="day" data-n="-1">اليوم السابق</button>${is?'':`<button data-act="day" data-n="1">اليوم التالي</button><button data-act="day" data-n="0">العودة إلى اليوم</button>`}</div></div>`)+
+  `<main class="in"><div class="tally" id="tally">${tally()}</div>
+  <div class="acts" style="margin-bottom:14px"><button class="btn" data-act="allp">تحضير الباقين</button><button class="btn" data-act="send">إرسال التقارير</button><button class="btn" data-act="left" aria-pressed="${ui.left}">${ui.left?'عرض الجميع':'من لم يُسمّع'}</button></div>
+  <div class="tools"><input id="q" type="search" placeholder="ابحث باسم الطالب" aria-label="ابحث باسم الطالب" value="${esc(ui.q)}">${groupSel()}</div>
+  <ul id="rows">${todayRows()}</ul></main>`; }
+
+/* ---------- الطلاب ---------- */
+function studentRows(){ const q=plain(ui.q.trim()), L=inGroup().filter(s=>!q||plain(s.name).includes(q)); return L.length?L.map(s=>{ const p=prog(s); return `<li class="row" data-sid="${esc(s.id)}" style="grid-template-columns:minmax(0,1fr)"><button class="who" data-act="open">${shamsa(p.juz)}<span><b>${esc(s.name)}</b><span>${[groups().length>1&&groupName(s.group),'محفوظه '+fmtPages(p.pages),!phoneOf(s.phone,S.settings.cc)&&'لا يوجد جوال لولي أمره'].filter(Boolean).map(esc).join('، ')}</span></span></button></li>`; }).join(''):`<li class="empty">${list().length?'لا يوجد طالب بهذا الاسم.':'أضف طلابك مرة واحدة بلصق أسمائهم.'}</li>`; }
+const vStudents=()=>head(`<div class="hero"><div><h1>الطلاب</h1><p>${plural(list().length,'طالب واحد','طالبان','طلاب','طالبًا')}</p><div class="daynav"><button class="gold" data-act="add">إضافة طالب</button><button data-act="bulk">إضافة قائمة أسماء</button></div></div></div>`)+
+  `<main class="in"><div class="tools"><input id="q" type="search" placeholder="ابحث باسم الطالب" aria-label="ابحث باسم الطالب" value="${esc(ui.q)}">${groupSel()}</div><ul id="rows">${studentRows()}</ul></main>`;
+
+const wirdList=w=>{ const L=['h','r','b'].filter(t=>w[t]); return L.length?`<ul class="wd">${L.map(t=>`<li><b>${PARTS[t]}</b><span>${fmtRange(w[t])}<small>${fmtPages(pagesIn(w[t]))}</small></span></li>`).join('')}</ul>`:'<p class="note">لا يوجد ورد مقترح.</p>'; };
+const resultList=e=>`<ul class="wd">${['h','r','b'].filter(t=>e[t]).map(t=>`<li><b>${PARTS[t]}</b><span>${fmtRange(e[t])}<small class="g${e[t].g}">${GRADES[e[t].g].n}، ${errs(e[t].m)}</small></span></li>`).join('')}</ul>`;
+function strip(log){ const L=log.filter(([,e])=>e.a).slice(-24); return L.length?`<div class="strip">${L.map(([k,e])=>`<i class="${e.a}" title="${shortDate(k)}: ${ATT[e.a]}">${hijri(k,{day:'numeric'}).replace(/[^٠-٩]/g,'')}</i>`).join('')}</div><p class="lk">${Object.entries(ATT).map(([a,n])=>`<span><i class="${a}"></i>${n}</span>`).join('')}</p>`:'<p class="note">لم يُسجَّل حضور بعد.</p>'; }
+const logList=(log,n=12)=>{ const L=log.filter(([,e])=>recited(e)||e.n).slice(-n).reverse(); return L.length?`<ul class="log">${L.map(([k,e])=>`<li><time datetime="${k}">${shortDate(k)}</time><span>${['h','r','b'].filter(t=>e[t]).map(t=>`${PARTS[t]}: ${fmtRange(e[t])} (${GRADES[e[t].g].n})`).join('<br>')}${e.n?`<br>${esc(e.n)}`:''}</span><span class="n">${ptsText(points(e))}</span></li>`).join('')}</ul>`:'<p class="note">تظهر هنا حصص التسميع بعد تسجيلها.</p>'; };
+const figs=s=>`<div class="figs"><p><b>${s.rate===null?'—':ar(s.rate*100)+'٪'}</b><span>نسبة الحضور</span></p><p><b>${fmtPages(s.h)}</b><span>حفظ جديد</span></p><p><b>${fmtPages(s.rev)}</b><span>مراجعة</span></p><p><b>${s.avg}</b><span>متوسط التقدير</span></p><p><b>${ar(s.pts)}</b><span>نقطة</span></p></div>`;
+const heroProfile=(st,p,sub,acts)=>`<div class="hero prof"><div><h1>${esc(st.name)}</h1><p>${sub}</p><p>المحفوظ: ${fmtPages(p.pages)}</p><p class="key"><span><i></i>جزء تام</span><span><i class="c"></i>جزء لم يكتمل</span></p>${acts}</div>${shamsa(p.juz,true,`أتم ${ar(p.full)} من ثلاثين جزءًا`)}</div>`;
+const hosted=()=>S.mode==='server'||S.mode==='fire';
+const parentLink=st=>hosted()?`${location.origin}${location.pathname}#p-${st.code}`:'';
+const wa=(st,text)=>{ const n=phoneOf(st.phone,S.settings.cc); return n&&S.mode!=='demo'?`https://wa.me/${n}?text=${encodeURIComponent(text)}`:''; };
+function vStudent(){ const st=S.students[ui.sid]; if(!st) return vStudents(); const log=logOf(st.id), link=parentLink(st), hello=`السلام عليكم ورحمة الله وبركاته\nهذه صفحة متابعة الطالب ${st.name} في الحلقة، فيها ورده اليومي وتقديره وحضوره:\n${link}\nالرابط خاص بكم، فلا تشاركوه.`;
+  return head(heroProfile(st,prog(st),esc(groupName(st.group)),`<div class="acts daynav"><button class="gold" data-act="rec" data-id="${esc(st.id)}">تسميع اليوم</button><button data-act="edit">تعديل بياناته</button></div>`))+
+  `<main class="in"><div class="cols"><section><h2>الورد القادم</h2>${wirdList(wird(st,logOf(st.id),recited(entryOf(st.id,today()))?'9':today()))}</section><section><h2>الحضور</h2>${strip(log)}</section></div>
+  <section><h2>آخر ثلاثين يومًا</h2>${figs(summary(log,S.signals[st.id],addDays(today(),-29)))}</section>
+  <section><h2>صفحة ولي الأمر</h2>${hosted()?`<p class="note">رابط خاص لا يحتاج إلى حساب. الإخوة المسجلون برقم الجوال نفسه يظهرون معًا.</p><div class="acts" style="margin-top:10px">${wa(st,hello)?`<a class="btn main" target="_blank" rel="noopener" href="${esc(wa(st,hello))}">إرسال الرابط بواتساب</a>`:''}<button class="btn" data-act="copy" data-t="${esc(link)}">نسخ الرابط</button><button class="btn" data-act="preview">معاينة الصفحة</button><button class="btn" data-act="newcode">إلغاء الرابط وإصدار غيره</button></div>`:`<p class="note">يصل ولي الأمر تقرير الحصة برسالة واتساب. ولصفحة متابعة دائمة برابط خاص، شغّل نسخة الخادم.</p><div class="acts" style="margin-top:10px"><button class="btn" data-act="preview">معاينة صفحة ولي الأمر</button></div>`}</section>
+  <section><h2>سجل التسميع</h2>${logList(log,20)}</section></main>`; }
+
+/* ---------- التقارير ---------- */
+function reportData(){ const from=addDays(today(),1-ui.range); return inGroup().map(st=>({st,s:summary(logOf(st.id),S.signals[st.id],from),w:concerns(logOf(st.id),today())})); }
+function vReports(){ const R=reportData(), W=R.filter(r=>r.w.length), B=[...R].sort((a,b)=>b.s.pts-a.s.pts).filter(r=>r.s.pts>0).slice(0,5), sum=k=>R.reduce((t,r)=>t+r.s[k],0), d=sum('days');
+  return head(`<div class="hero"><div><h1>تقرير الحلقة</h1><p>${shortDate(addDays(today(),1-ui.range))} إلى ${shortDate(today())}</p></div></div>`)+
+  `<main class="in"><div class="tools"><select id="range" aria-label="المدة">${[[7,'آخر أسبوع'],[30,'آخر شهر'],[90,'آخر ثلاثة أشهر'],[365,'آخر سنة']].map(([v,n])=>`<option value="${v}" ${ui.range===v?'selected':''}>${n}</option>`).join('')}</select>${groupSel()}<button class="btn" data-act="csv">تصدير جدول إكسل</button></div>
+  <div class="tally"><span><b>${d?ar(sum('came')/d*100)+'٪':'—'}</b>حضور الحلقة</span><span><b>${fmtPages(sum('h'))}</b>حفظ جديد</span><span><b>${fmtPages(sum('rev'))}</b>مراجعة</span></div>
+  <section><h2>يحتاجون إلى متابعة</h2>${W.length?`<ul class="warn">${W.map(r=>`<li data-sid="${esc(r.st.id)}"><b>${esc(r.st.name)}</b><span>${r.w.join('، ')}</span><button class="btn" data-act="open">فتح ملفه</button></li>`).join('')}</ul>`:'<p class="note">لا أحد، والحمد لله.</p>'}</section>
+  <section><h2>لوحة الشرف</h2>${B.length?`<ol class="best" style="list-style:none;padding:0;margin:0">${B.map(r=>`<li>${shamsa(prog(r.st).juz)}<span><b>${esc(r.st.name)}</b><span>${ptsText(r.s.pts)}</span></span></li>`).join('')}</ol>`:'<p class="note">تظهر الأسماء بعد تسجيل أول حصة.</p>'}</section>
+  <section><h2>جميع الطلاب</h2><table><thead><tr><th>الطالب</th><th>الحضور</th><th>الحفظ</th><th>المراجعة</th><th>النقاط</th></tr></thead><tbody>${R.map(({st,s})=>`<tr><th>${esc(st.name)}</th><td>${s.rate===null?'—':`${ar(s.rate*100)}٪<span class="meter"><i style="width:${s.rate*100}%"></i></span>`}</td><td>${fmtPages(s.h)}</td><td>${fmtPages(s.rev)}</td><td>${ar(s.pts)}</td></tr>`).join('')}</tbody></table>
+  <p class="note" style="margin-top:12px">النقاط: الحضور ٢ والتأخر ١، والحفظ حتى ٥، وكل مراجعة حتى ٣، والمراجعة في البيت ١.</p></section></main>`; }
+
+/* ---------- الإعدادات ---------- */
+const vManage=()=>head('<div class="hero"><div><h1>الإعدادات</h1></div></div>')+`<main class="in"><form class="sets" data-form="settings">
+  <label class="f">اسم المسجد أو المجمع<input id="s-mosque" name="mosque" maxlength="80" value="${esc(S.settings.mosque)}"></label><label class="f">اسم المعلم<input id="s-teacher" name="teacher" maxlength="80" value="${esc(S.settings.teacher)}"></label>
+  <label class="f">رمز الدولة لأرقام الجوال<input id="s-cc" name="cc" inputmode="numeric" maxlength="4" value="${esc(S.settings.cc||'966')}"></label>
+  <div class="f"><h3>الحلقات</h3><div class="gl">${groups().map((g,i)=>`<div><input id="g-${i}" data-g="${esc(g.id)}" maxlength="60" aria-label="اسم الحلقة" value="${esc(g.name)}">${groups().length>1?`<button type="button" class="btn bad" data-act="delgroup" data-g="${esc(g.id)}">حذف</button>`:''}</div>`).join('')}</div><button type="button" class="link" data-act="addgroup" style="justify-self:start">إضافة حلقة</button></div>
+  <button class="btn main" style="justify-self:start">حفظ الإعدادات</button></form>
+  <section><h2>النسخة الاحتياطية</h2><p class="note">ملف واحد فيه كل الطلاب والسجلات. احفظه دوريًا، ويمكن استعادته هنا أو في نسخة الخادم.</p><div class="acts" style="margin-top:10px"><button class="btn" data-act="backup">تنزيل نسخة</button><label class="btn" tabindex="0">استعادة من ملف<input id="restore" type="file" accept=".json,application/json" hidden></label></div></section>
+  ${hosted()?`<section><h2>كلمة المرور</h2><form class="sets" data-form="password"><label class="f">الحالية<input type="password" name="old" autocomplete="current-password" required></label><label class="f">الجديدة<small>٨ خانات على الأقل</small><input type="password" name="password" minlength="8" autocomplete="new-password" required></label><div class="acts"><button class="btn">تغيير كلمة المرور</button><button type="button" class="btn bad" data-act="logout">تسجيل الخروج</button></div></form></section>`:''}</main>`;
+
+/* ---------- صفحة ولي الأمر ---------- */
+function vKid(d,preview){ const k=d.kids[ui.kid]||d.kids[0], st=k.student, log=k.log, T=today(), e=Object.fromEntries(log)[T], sig=k.signals[T]||{}, p=progress(memory(st,log).mem), last=[...log].reverse().find(([,x])=>recited(x)), after=recited(e)?'9':T, g=(d.settings.groups||[]).find(x=>x.id===st.group)?.name;
+  return `<header class="top"><div class="in"><div class="bar"><div class="brand">${esc(d.settings.mosque||'الحلقة')}<small>${esc([g,d.settings.teacher&&'المعلم: '+d.settings.teacher].filter(Boolean).join('، '))}</small></div>${d.kids.length>1?`<div class="acts">${d.kids.map((x,i)=>`<button data-act="kid" data-n="${i}" class="${x===k?'gold':''}" aria-pressed="${x===k}">${esc(x.student.name)}</button>`).join('')}</div>`:''}</div>
+  ${heroProfile(st,p,longDate(T),'')}</div></header>
+  <main class="in"><section style="margin-top:4px"><h2>حصة اليوم</h2>${e?`${e.a?`<p>الحضور: <b>${ATT[e.a]}</b></p>`:''}${recited(e)?resultList(e):''}${e.n?`<p class="say">${esc(e.n)}</p>`:''}`:sig.excuse?`<p>أُرسل استئذانكم: ${esc(sig.excuse)}</p>`:'<p class="note">لم تُسجَّل حصة اليوم بعد.</p>'}</section>
+  ${!e?.a?.match(/[pl]/)&&last?`<section><h2>آخر تسميع، ${shortDate(last[0])}</h2>${resultList(last[1])}${last[1].n?`<p class="say">${esc(last[1].n)}</p>`:''}</section>`:''}
+  <section><h2>المطلوب للحصة القادمة</h2>${wirdList(wird(st,log,after))}<div class="acts" style="margin-top:12px"><button class="btn ${sig.home?'':'main'}" data-act="home" ${preview?'disabled':''}>${sig.home?'سُجّلت مراجعة البيت اليوم (تراجع)':'راجعنا الورد في البيت'}</button><button class="btn" data-act="excuse" ${preview?'disabled':''}>استئذان عن الحضور</button></div></section>
+  <section><h2>آخر ثلاثين يومًا</h2>${figs(summary(log,k.signals,addDays(T,-29)))}</section><section><h2>الحضور</h2>${strip(log)}</section><section><h2>سجل التسميع</h2>${logList(log,15)}</section></main>${foot}`; }
+
+/* ---------- الدخول والبداية ---------- */
+const DEMO_JUZ=Array.from({length:30},(_,i)=>i<30?1:0);
+const gate=side=>`<div class="gate nobar"><div class="top">${shamsa(DEMO_JUZ,true,'شمسة من ثلاثين محرابًا بعدد أجزاء القرآن').replace(/<text[^>]*>[^<]*<\/text>/g,'')}<h1>حلقة</h1><p class="ayah">﴿ وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا ﴾</p><p>متابعة الحفظ والمراجعة بين المعلم والبيت</p></div><div class="side">${side}${foot}</div></div>`;
+const vStart=()=>gate(`<h2>ابدأ حلقتك</h2><form data-form="start"><label class="f">اسم المسجد أو المجمع<input id="i-mosque" name="mosque" maxlength="80" required></label><label class="f">اسم الحلقة<input id="i-group" name="group" maxlength="60" placeholder="حلقة العصر" required></label><label class="f">اسم المعلم<input id="i-teacher" name="teacher" maxlength="80" required></label>${S.mode==='server'?'<label class="f">كلمة مرور للمعلم<small>٨ خانات على الأقل</small><input type="password" name="password" minlength="8" autocomplete="new-password" required></label>':''}<p class="err" role="alert">${esc(ui.err)}</p><button class="btn main">ابدأ</button></form><button class="link" data-act="demo" style="justify-self:start">استعرض التطبيق ببيانات تجريبية</button>`);
+const vLogin=()=>gate(`<h2>دخول المعلم</h2><form data-form="login">${fire?'<label class="f">البريد الإلكتروني<input type="email" id="i-email" name="email" dir="ltr" autocomplete="username" required></label>':''}<label class="f">كلمة المرور<input type="password" name="password" autocomplete="current-password" required></label><p class="err" role="alert">${esc(ui.err)}</p><button class="btn main">دخول</button></form>${fire?'<div class="acts"><button class="link" data-act="forgot">نسيت كلمة المرور</button><button class="link" data-act="demo">استعراض ببيانات تجريبية</button></div>':''}<p class="note">ولي الأمر يدخل من الرابط الذي أرسله إليه المعلم.</p>`);
+
+/* ---------- الرسم ---------- */
+function render(){ const a=document.activeElement, id=app.contains(a)&&a.id, dirty=id&&/^(s-|g-|i-)/.test(id); if(dirty&&ui.painted===ui.view+ui.tab) return; // لا نقطع الكتابة
+  let caret; try{ caret=id&&a.selectionStart; }catch{}
+  ui.painted=ui.view+ui.tab; document.body.className=ui.view==='kid'?'kid':ui.view==='app'?'':'nobar';
+  app.innerHTML=ui.view==='load'?`<p class="wait">${ui.err?esc(ui.err):S.slow?'الاتصال بطيء، ما زلنا نحاول فتح الحلقة':'جارٍ فتح الحلقة'}</p>`:ui.view==='start'?vStart():ui.view==='login'?vLogin():ui.view==='kid'?vKid(kidData):({today:vToday,students:ui.sid?vStudent:vStudents,reports:vReports,manage:vManage}[ui.tab])()+foot;
+  if(id){ const n=document.getElementById(id); n?.focus({preventScroll:true}); try{ if(caret!=null) n.setSelectionRange(caret,caret); }catch{} } }
+let queued=0, down=false; addEventListener('pointerdown',()=>down=true,true); for(const x of ['pointerup','pointercancel']) addEventListener(x,()=>setTimeout(()=>down=false,60),true);
+const later=()=>{ if(!queued) queued=setTimeout(function go(){ if(down){ queued=setTimeout(go,80); return; } queued=0; if(ui.view==='load'||(ui.view==='app'&&ui.tab!=='manage')) render(); },16); }; // لا نعيد الرسم أثناء اللمس
+Store.statusChanged=()=>{ const b=$('.brand small'); if(b&&ui.view==='app') b.textContent=statusText()||(S.settings.teacher?'المعلم: '+S.settings.teacher:''); };
+const fresh=()=>{ app.classList.add('fresh'); clearTimeout(fresh.t); fresh.t=setTimeout(()=>app.classList.remove('fresh'),1900); };
+Store.changed=later; Store.failed=m=>toast(m); Store.needLogin=()=>{ if(ui.view!=='login'){ dlg.close(); ui.err='انتهت الجلسة. سجّل الدخول مرة أخرى، ولن يضيع ما سجلته.'; ui.view='login'; render(); } };
+function rows(){ const r=$('#rows'); if(r) r.innerHTML=ui.tab==='today'?todayRows():studentRows(); }
+function refreshRow(id){ const r=[...document.querySelectorAll('#rows .row')].find(x=>x.dataset.sid===id); if(r&&ui.tab==='today'){ const act=document.activeElement, a=r.contains(act)&&act.dataset.a; r.outerHTML=rowHTML(S.students[id]); if(a) [...document.querySelectorAll('#rows .row')].find(x=>x.dataset.sid===id)?.querySelector(`[data-a="${a}"]`).focus(); $('#tally').innerHTML=tally(); } }
+let tt; function toast(text,html=''){ const t=$('#toast'); t.innerHTML=`<span>${esc(text)}</span>${html}`; (dlg.open?dlg:document.body).append(t); clearTimeout(tt); tt=setTimeout(()=>t.textContent='',html?9000:4000); }
+function route(){ const h=location.hash.slice(1); if(h.startsWith('p-')&&h.slice(2)!==kidCode&&hosted()) return location.reload(); ui.q=''; if(h.startsWith('s-')){ ui.tab='students'; ui.sid=h.slice(2); } else { ui.sid=''; ui.tab=TABS.some(t=>t[0]===h)?h:'today'; } }
+addEventListener('hashchange',()=>{ if(ui.view!=='app') return; if(dlg.open) dlg.close(); route(); document.activeElement?.blur(); fresh(); render(); scrollTo(0,0); });
+
+/* ---------- النوافذ ---------- */
+function show(title,sub,body,foot,form){ dialog=form||null; document.body.append($('#toast')); const was=dlg.open, y=dlg.scrollTop, f=document.activeElement?.dataset?.k;
+  dlg.innerHTML=`<form data-form="${form||''}" novalidate><div class="dh"><h2 id="dlg-title">${esc(title)}${sub?`<p>${esc(sub)}</p>`:''}</h2><button type="button" data-act="close" aria-label="إغلاق">×</button></div><div class="db">${body}</div>${foot?`<div class="df">${foot}</div>`:''}</form>`;
+  if(!was) dlg.showModal(); else { dlg.scrollTop=y; if(f) dlg.querySelector(`[data-k="${f}"]`)?.focus({preventScroll:true}); } }
+dlg.addEventListener('close',()=>{ document.body.append($('#toast')); dialog=null; ui.draft=null; });
+function ask(title,text,label,fn){ show(title,'',`<p>${esc(text)}</p>`,`<button type="button" class="btn bad" data-act="yes">${esc(label)}</button><button type="button" class="btn" data-act="close">إلغاء</button>`); ask.fn=fn; }
+
+function openRec(sid,date=ui.tab==='today'?ui.date:today()){ const st=S.students[sid],e=entryOf(sid,date),w=wird(st,logOf(sid),date),d=ui.draft={sid,date,a:e?.a||'p',n:e?.n||'',x:e?.x||0,p:{}};
+  for(const t of ['h','r','b']){ const v=e?.[t]; d.p[t]=v?{on:true,f:v.f,t:v.t,m:v.m,g:v.g,auto:false}:w[t]?{on:false,f:w[t].f,t:w[t].t,m:0,g:3,auto:true}:null; } drawRec(); }
+const picker=(t,w,[s,a])=>`<div class="pick"><b>${w==='f'?'من':'إلى'}</b><select data-k="${t}${w}s" aria-label="السورة">${SURAHS.map((x,i)=>`<option value="${i+1}" ${i+1===s?'selected':''}>${ar(i+1)}. ${x[0]}</option>`).join('')}</select><select data-k="${t}${w}a" aria-label="الآية">${Array.from({length:SURAHS[s-1][1]},(_,i)=>`<option value="${i+1}" ${i+1===a?'selected':''}>${ar(i+1)}</option>`).join('')}</select></div>`;
+function drawRec(){ const d=ui.draft, st=S.students[d.sid];
+  const part=t=>{ const p=d.p[t]; if(!p) return `<div class="part"><div class="rng"><span><b>${PARTS[t]}</b>: لا يوجد ورد مقترح</span><button type="button" class="link" data-act="mk" data-t="${t}">إضافة</button></div></div>`; const ok=validRange(p);
+    return `<div class="part ${p.on?'on':''}"><label class="ck"><input type="checkbox" data-k="${t}on" ${p.on?'checked':''}>${PARTS[t]}</label><div class="rng"><span>${ok?`${fmtRange(p)} <small class="note">(${fmtPages(pagesIn(p))})</small>`:'<span class="err">نهاية المقدار قبل بدايته</span>'}</span><button type="button" class="link" data-act="pick" data-t="${t}" data-k="${t}pk" aria-expanded="${!!p.pick}">${p.pick?'إخفاء':'تغيير المقدار'}</button></div>
+    ${p.pick?picker(t,'f',p.f)+picker(t,'t',p.t):''}<div class="ms"><div class="step" role="group" aria-label="عدد الأخطاء"><span>الأخطاء</span><button type="button" data-act="err" data-t="${t}" data-n="-1" data-k="${t}m" aria-label="إنقاص خطأ">−</button><output>${ar(p.m)}</output><button type="button" data-act="err" data-t="${t}" data-n="1" data-k="${t}p" aria-label="زيادة خطأ">+</button></div>
+    <div class="gr" role="group" aria-label="التقدير">${[3,2,1,0].map(g=>`<button type="button" class="g${g}" data-act="grade" data-t="${t}" data-g="${g}" data-k="${t}g${g}" aria-pressed="${p.on&&p.g===g}">${GRADES[g].n}</button>`).join('')}</div></div></div>`; };
+  show(st.name,shortDate(d.date),`<div class="att">${Object.entries(ATT).map(([a,n])=>`<button type="button" class="${a}" data-act="datt" data-a="${a}" data-k="a${a}" aria-pressed="${d.a===a}">${n}</button>`).join('')}</div>${d.a==='x'||d.a==='e'?'':['h','r','b'].map(part).join('')}
+    <label class="f">ملاحظة لولي الأمر<textarea data-k="n" id="rec-n" maxlength="500">${esc(d.n)}</textarea></label><div class="chips">${['ما شاء الله، حفظ متقن','أحسنت في الترتيل','يُراجع مخارج الحروف','يحتاج إلى تكرار المحفوظ في البيت'].map(x=>`<button type="button" data-act="phrase">${x}</button>`).join('')}</div>
+    <div class="step"><span style="flex:1">نقاط إضافية</span><button type="button" data-act="bonus" data-n="-1" data-k="b-" aria-label="إنقاص نقطة">−</button><output>${ar(d.x)}</output><button type="button" data-act="bonus" data-n="1" data-k="b+" aria-label="زيادة نقطة">+</button></div><p class="err" id="rec-err" role="alert"></p>`,
+    `<button class="btn main">حفظ</button><button type="button" class="btn" data-act="savenext">حفظ والتالي</button>${entryOf(d.sid,d.date)?'<button type="button" class="btn bad" data-act="clear">مسح</button>':''}`,'rec'); }
+function saveRec(next){ const d=ui.draft, e={a:d.a}; if(d.a==='p'||d.a==='l') for(const t of ['h','r','b']){ const p=d.p[t]; if(p?.on){ if(!validRange(p)){ $('#rec-err').textContent=`صحّح مقدار ${PARTS[t]} ثم احفظ.`; return; } e[t]={f:p.f,t:p.t,m:p.m,g:p.g}; } }
+  if(d.n.trim()) e.n=d.n.trim(); if(d.x) e.x=d.x; Store.saveEntry(d.sid,d.date,e); const st=S.students[d.sid], L=inGroup(), i=L.indexOf(st), nx=next&&[...L.slice(i+1),...L.slice(0,i)].find(s=>{ const x=entryOf(s.id,d.date); return !recited(x)&&x?.a!=='x'&&x?.a!=='e'; });
+  const date=d.date; dlg.close(); render(); if(nx){ openRec(nx.id,date); toast('حُفظ تسميع '+st.name); } else { const u=wa(st,report(st,logOf(st.id),date,S.settings,parentLink(st))); toast(next?'حُفظ، ولم يبقَ أحد':'حُفظ تسميع '+st.name,u?`<a target="_blank" rel="noopener" href="${esc(u)}" data-sent="${esc(st.id)}" data-d="${date}">إرسال لولي الأمر</a>`:''); } }
+
+function openSend(){ const L=inGroup().filter(s=>entryOf(s.id,ui.date)); show('تقارير اليوم',shortDate(ui.date),L.length?`<p class="note">اضغط اسم كل طالب لتفتح رسالة واتساب جاهزة لولي أمره، ثم أرسلها.</p><ul class="warn">${L.map(s=>{ const t=report(s,logOf(s.id),ui.date,S.settings,parentLink(s)), u=wa(s,t); return `<li><b>${esc(s.name)}</b><span class="note" style="color:var(--soft)">${entryOf(s.id,ui.date).s?'فُتحت الرسالة':u?'':S.mode==='demo'?'':'لا يوجد جوال'}</span>${u?`<a class="btn" target="_blank" rel="noopener" href="${esc(u)}" data-sent="${esc(s.id)}" data-d="${ui.date}">واتساب</a>`:''}<button type="button" class="btn" data-act="copy" data-t="${esc(t)}">نسخ الرسالة</button></li>`; }).join('')}</ul>`:'<p>سجّل الحضور أو التسميع أولًا، ثم أرسل التقارير من هنا.</p>'); }
+
+const planFields=(s={})=>`<label class="f">اتجاه الحفظ<select name="dir"><option value="down" ${s.dir!=='up'?'selected':''}>من سورة الناس صعودًا إلى البقرة</option><option value="up" ${s.dir==='up'?'selected':''}>من الفاتحة نزولًا إلى الناس</option></select></label>
+  <label class="f">مقدار الحفظ في الحصة<select name="size">${PORTIONS.slice(0,8).map(([v,n])=>`<option value="${v}" ${Math.abs((s.size??.5)-v)<.01?'selected':''}>${n}</option>`).join('')}</select></label>
+  <div class="two"><label class="f">المراجعة القريبة<small>آخر ما حفظ</small><select name="near"><option value="0">بدون</option>${PORTIONS.slice(3).map(([v,n])=>`<option value="${v}" ${(s.near??3)===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="f">المراجعة البعيدة<small>المحفوظ القديم</small><select name="far"><option value="0">بدون</option>${PORTIONS.slice(3).map(([v,n])=>`<option value="${v}" ${(s.far??5)===v?'selected':''}>${n}</option>`).join('')}</select></label></div>`;
+const groupField=v=>`<label class="f">الحلقة<select name="group">${groups().map(g=>`<option value="${esc(g.id)}" ${v===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select></label>`;
+const ayahOpts=(s,a)=>s?Array.from({length:SURAHS[s-1][1]},(_,i)=>`<option value="${i+1}" ${i+1===a?'selected':''}>${ar(i+1)}</option>`).join(''):'<option value="">—</option>';
+function openStudent(st){ show(st?'بيانات الطالب':'إضافة طالب','',`<label class="f">اسم الطالب<input name="name" id="f-name" maxlength="80" required value="${esc(st?.name)}"></label><label class="f">جوال ولي الأمر<small>لإرسال التقارير بواتساب</small><input name="phone" id="f-phone" type="tel" inputmode="tel" dir="ltr" style="text-align:end" maxlength="20" placeholder="05XXXXXXXX" value="${esc(st?.phone)}"></label>${groupField(st?.group||ui.group)}${planFields(st)}
+  <div class="two"><label class="f">آخر سورة حفظها قبل التسجيل<select name="ss" data-k="ss"><option value="">لم يحفظ بعد</option>${SURAHS.map((x,i)=>`<option value="${i+1}" ${st?.start?.[0]===i+1?'selected':''}>${ar(i+1)}. ${x[0]}</option>`).join('')}</select></label><label class="f">إلى الآية<select name="sa">${ayahOpts(st?.start?.[0],st?.start?.[1])}</select></label></div><p class="note">يُحسب ما قبلها محفوظًا حسب اتجاه الحفظ، ويبدأ الورد مما بعدها.</p><p class="err" role="alert"></p>`,`<button class="btn main">حفظ</button>${st?'<button type="button" class="btn bad" data-act="delst">حذف الطالب</button>':''}`,'student'); }
+const openBulk=()=>show('إضافة قائمة أسماء','',`<label class="f">الأسماء<small>كل طالب في سطر، ويمكن كتابة جوال ولي أمره بعد الاسم</small><textarea name="names" id="f-names" rows="8" placeholder="عبدالله محمد 05XXXXXXXX&#10;سعد إبراهيم"></textarea></label>${groupField(ui.group)}${planFields()}<p class="note">تُطبَّق الخطة على الجميع، ثم عدّل محفوظ كل طالب من ملفه.</p><p class="err" role="alert"></p>`,'<button class="btn main">إضافة الطلاب</button>','bulk');
+
+async function save(name,text,type){ try{ if(hosted()){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); } else if(downloads) await downloads.save({filename:name,data:new Blob([text],{type})}); else if(await copy(text)) toast('التنزيل غير متاح هنا، فنُسخ المحتوى'); }catch{ toast('لم يُحفظ الملف'); } }
+async function copy(t){ try{ await navigator.clipboard.writeText(t); return true; }catch{ toast('تعذّر النسخ من هذا المتصفح'); return false; } }
+
+/* ---------- الأحداث ---------- */
+const A={
+  open(b,sid){ location.hash='s-'+sid; },
+  att(b,sid){ const e={...(entryOf(sid,ui.date)||{})}; if(e.a===b.dataset.a) delete e.a; else e.a=b.dataset.a; const go=()=>{ if(e.a==='x'||e.a==='e'){ delete e.h; delete e.r; delete e.b; } Store.saveEntry(sid,ui.date,Object.keys(e).length?e:null); refreshRow(sid); };
+    if((e.a==='x'||e.a==='e')&&recited(e)) ask('تغيير الحضور','سُجّل لهذا الطالب تسميع في هذا اليوم. سيُمسح التسميع عند تسجيل غيابه.','مسح التسميع وتغيير الحضور',go); else go(); },
+  rec(b,sid){ openRec(b.dataset.id||sid); },
+  day(b){ const n=+b.dataset.n; ui.date=n?addDays(ui.date,n):today(); render(); },
+  allp(){ let n=0; for(const s of inGroup()){ const e=entryOf(s.id,ui.date); if(e?.a) continue; Store.saveEntry(s.id,ui.date,{...(e||{}),a:sigOf(s.id,ui.date)?.excuse?'e':'p'}); n++; } render(); toast(n?'حُضّر '+plural(n,'طالب واحد','طالبان','طلاب','طالبًا'):'الجميع مُحضَّرون'); },
+  left(){ ui.left=!ui.left; render(); }, send:openSend, add(){ openStudent(); }, bulk:openBulk, edit(){ openStudent(S.students[ui.sid]); }, close(){ dlg.close(); }, yes(){ const f=ask.fn; dlg.close(); f(); },
+  async copy(b){ if(await copy(b.dataset.t)) toast('نُسخ'); },
+  preview(){ const st=S.students[ui.sid]; ui.kid=0; show('كما يراها ولي الأمر','',`<div style="margin:-16px -18px">${vKid({settings:S.settings,kids:[{student:st,log:logOf(st.id),signals:S.signals[st.id]||{}}]},true)}</div>`); },
+  newcode(){ const st=S.students[ui.sid]; ask('إصدار رابط جديد','سيتوقف الرابط الحالي عن العمل، وترسل لولي الأمر الرابط الجديد.','إصدار رابط جديد',()=>{ Store.saveStudent({...st,code:rid(12)}); render(); toast('صدر رابط جديد'); }); },
+  delst(){ const st=S.students[ui.sid]; ask('حذف '+st.name,'سيُحذف الطالب وسجل حفظه وحضوره. لا يمكن التراجع.','حذف الطالب',()=>{ Store.deleteStudent(st.id); location.hash='students'; }); },
+  clear(){ const d=ui.draft; Store.saveEntry(d.sid,d.date,null); dlg.close(); render(); toast('مُسح تسجيل هذا اليوم'); },
+  savenext(){ saveRec(true); },
+  datt(b){ ui.draft.a=b.dataset.a; drawRec(); }, mk(b){ const st=S.students[ui.draft.sid],f=st.dir==='up'?[1,1]:[114,1]; ui.draft.p[b.dataset.t]={on:true,f,t:[f[0],SURAHS[f[0]-1][1]],m:0,g:3,auto:true,pick:true}; drawRec(); },
+  pick(b){ const p=ui.draft.p[b.dataset.t]; p.pick=!p.pick; drawRec(); },
+  err(b){ const p=ui.draft.p[b.dataset.t]; p.m=Math.max(0,Math.min(99,p.m+ +b.dataset.n)); p.on=true; if(p.auto) p.g=gradeFor(p.m); drawRec(); },
+  grade(b){ const p=ui.draft.p[b.dataset.t]; p.g=+b.dataset.g; p.on=true; p.auto=false; drawRec(); },
+  bonus(b){ ui.draft.x=Math.max(-20,Math.min(20,ui.draft.x+ +b.dataset.n)); drawRec(); },
+  phrase(b){ const d=ui.draft; d.n=(d.n.trim()?d.n.trim()+'، ':'')+b.textContent; drawRec(); },
+  addgroup(){ syncSettings(); Store.saveSettings({...S.settings,groups:[...groups(),{id:rid(6),name:'حلقة جديدة'}]}); document.activeElement.blur(); render(); $('.gl div:last-child input').select(); },
+  delgroup(b){ const g=b.dataset.g; if(list().some(s=>s.group===g)) return toast('انقل طلاب هذه الحلقة إلى حلقة أخرى قبل حذفها'); syncSettings(); Store.saveSettings({...S.settings,groups:groups().filter(x=>x.id!==g)}); if(ui.group===g) ui.group=''; render(); },
+  csv(){ const R=reportData(), q=v=>`"${String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`; save(`halaqah-${today()}.csv`,'\ufeff'+[['الطالب','الحلقة','الحصص','حضر','غاب','استأذن','أوجه الحفظ','أوجه المراجعة','متوسط التقدير','النقاط'],...R.map(({st,s})=>[st.name,groupName(st.group),s.days,s.came,s.abs,s.exc,s.h.toFixed(1),s.rev.toFixed(1),s.avg,s.pts])].map(r=>r.map(q).join(',')).join('\r\n'),'text/csv'); },
+  backup(){ save(`halaqah-backup-${today()}.json`,JSON.stringify({app:'halaqah',v:1,settings:S.settings,students:list(),entries:list().flatMap(s=>logOf(s.id).map(([d,e])=>[s.id,d,e]))}),'application/json'); },
+  begin(){ wipe(); history.replaceState(null,'',location.pathname+location.search); boot(true); }, demo(){ demo.from=S.mode; demoData(); ui.view='app'; route(); render(); scrollTo(0,0); },
+  async forgot(){ const v=$('#i-email').value.trim(), er=$('.gate .err'); if(!v){ er.textContent='اكتب بريدك أولًا، ثم اضغط نسيت كلمة المرور.'; return; } try{ await fire.reset(v); toast('أُرسل رابط تغيير كلمة المرور إلى بريدك'); }catch(e){ er.textContent=e.message; } },
+  async logout(){ if(fire){ await fire.logout(); return location.replace(location.pathname); } await call('POST','logout').catch(()=>{}); server.clear(); wipe(); ui.err=''; ui.view='login'; render(); },
+  kid(b){ ui.kid=+b.dataset.n; render(); },
+  async home(b){ const k=kidData.kids[ui.kid]; b.disabled=true; await signal({home:!k.signals[today()]?.home}); render(); },
+  excuse(){ const T=today(); show('استئذان عن الحضور',kidData.kids[ui.kid].student.name,`<label class="f">اليوم<input type="date" name="date" min="${T}" max="${addDays(T,28)}" value="${T}" required></label><label class="f">السبب<input name="excuse" maxlength="200" required></label><p class="err" role="alert"></p>`,'<button class="btn main">إرسال للمعلم</button>','excuse'); },
+};
+const demo={from:''};
+async function signal(o){ const k=kidData.kids[ui.kid], d=o.date||today(); try{ const {date,...v}=o; k.signals[d]=parentApi?await parentApi.signal(k.student.id,d,v,k.signals[d]):await call('POST',`parent/${kidCode}/signal`,{sid:k.student.id,date:d,...v}); return true; }catch(e){ toast(e.status?e.message:'لا يوجد اتصال. حاول مرة أخرى.'); return false; } }
+function syncSettings(){ const f=$('[data-form=settings]'); S.settings={...S.settings,mosque:f.mosque.value.trim(),teacher:f.teacher.value.trim(),cc:latin(f.cc.value).replace(/\D/g,'').replace(/^0+/,'')||'966',groups:[...f.querySelectorAll('input[data-g]')].map(i=>({id:i.dataset.g,name:i.value.trim()||'حلقة'}))}; }
+document.addEventListener('click',ev=>{ const s=ev.target.closest('[data-sent]'); if(s){ const e=entryOf(s.dataset.sent,s.dataset.d); if(e&&!e.s) Store.saveEntry(s.dataset.sent,s.dataset.d,{...e,s:1}); if(dlg.open) s.previousElementSibling.textContent='فُتحت الرسالة'; return; }
+  const b=ev.target.closest('[data-act]'); if(b&&!b.disabled) A[b.dataset.act]?.(b,b.closest('[data-sid]')?.dataset.sid); if(ev.target===dlg&&dialog!=='rec'&&dialog!=='bulk'&&dialog!=='student') dlg.close(); });
+document.addEventListener('input',ev=>{ const t=ev.target; if(t.id==='q'){ ui.q=t.value; rows(); } if(t.id==='rec-n'&&ui.draft) ui.draft.n=t.value; });
+document.addEventListener('change',async ev=>{ const t=ev.target,k=t.dataset.k; if(t.id==='group'){ ui.group=t.value; render(); } if(t.id==='range'){ ui.range=+t.value; render(); }
+  if(k==='ss') dlg.querySelector('[name=sa]').innerHTML=ayahOpts(+t.value,+t.value?SURAHS[t.value-1][1]:0);
+  if(ui.draft&&k&&k!=='n'){ const p=ui.draft.p[k[0]]; if(k.slice(1)==='on') p.on=t.checked; else if(k.length===3){ const w=k[1]==='f'?'f':'t'; if(k[2]==='s') p[w]=[+t.value,w==='f'?1:SURAHS[t.value-1][1]]; else p[w]=[p[w][0],+t.value]; p.on=true; } drawRec(); }
+  if(t.id==='restore'&&t.files[0]) try{ const b=JSON.parse(await t.files[0].text()); if(b.app!=='halaqah'||!Array.isArray(b.students)||!Array.isArray(b.entries)||!b.settings?.groups) throw 0; t.value=''; ask('استعادة النسخة',`في الملف ${plural(b.students.length,'طالب واحد','طالبان','طلاب','طالبًا')}. ستحل بياناته محل بيانات الطلاب أنفسهم هنا.`,'استعادة',async()=>{ toast('جارٍ الاستعادة'); try{ await Store.importAll(b); render(); toast('اكتملت الاستعادة'); }catch(e){ toast(e.message||'لم تكتمل الاستعادة'); } }); }catch{ t.value=''; toast('هذا الملف ليس نسخة احتياطية من التطبيق'); } });
+const F={
+  async start(f){ const settings={mosque:f.mosque.value.trim(),teacher:f.teacher.value.trim(),cc:'966',groups:[{id:rid(6),name:f.group.value.trim()}]}; if(S.mode==='server'){ await call('POST','setup',{password:f.password.value,settings}); S.settings=settings; } else Store.saveSettings(settings); ui.err=''; ui.view='app'; route(); render(); scrollTo(0,0); },
+  async login(f){ if(fire){ await fire.login(f.email.value.trim(),f.password.value); ui.err=''; ui.view='load'; document.activeElement?.blur(); render(); return openFire(); } await call('POST','login',{password:f.password.value}); ui.err=''; await openServer(); },
+  settings(){ syncSettings(); Store.saveSettings(S.settings); document.activeElement.blur(); render(); toast('حُفظت الإعدادات'); },
+  async password(f){ if(f.password.value.length<8) throw Error('كلمة المرور ٨ خانات على الأقل'); fire?await fire.password(f.old.value,f.password.value):await call('POST','password',{old:f.old.value,password:f.password.value}); f.reset(); toast('تغيّرت كلمة المرور'); },
+  rec(){ saveRec(false); },
+  student(f){ const name=f.name.value.trim(); if(!name) throw Error('اكتب اسم الطالب.'); const phone=latin(f.phone.value).trim(); if(phone&&!phoneOf(phone,S.settings.cc)) throw Error('رقم الجوال غير مكتمل.'); const old=ui.sid&&S.students[ui.sid];
+    const st={...(old||{id:rid(8),code:rid(12)}),name,phone,...planOf(f),start:f.ss.value?[+f.ss.value,+f.sa.value]:null}; Store.saveStudent(st); dlg.close(); render(); toast(old?'حُفظت بيانات '+name:'أُضيف '+name); },
+  bulk(f){ const L=f.names.value.split('\n').map(l=>{ const m=latin(l).match(/[+\d][\d\s-]{7,}$/); return {name:(m?l.slice(0,m.index):l).replace(/[،,\t]+$/,'').trim().slice(0,80),phone:m?m[0].trim():''}; }).filter(x=>x.name); if(!L.length) throw Error('اكتب اسمًا واحدًا على الأقل.');
+    const plan=planOf(f); Store.saveStudents(L.map(x=>({id:rid(8),code:rid(12),...x,...plan,start:null}))); dlg.close(); render(); toast('أُضيف '+plural(L.length,'طالب واحد','طالبان','طلاب','طالبًا')); },
+  async excuse(f){ if(!f.excuse.value.trim()||!f.date.value) throw Error('اختر اليوم واكتب السبب.'); if(await signal({date:f.date.value,excuse:f.excuse.value.trim()})){ dlg.close(); render(); toast('وصل استئذانكم إلى المعلم'); } },
+};
+const planOf=f=>({group:f.group.value,dir:f.dir.value,size:+f.size.value,near:+f.near.value,far:+f.far.value});
+document.addEventListener('submit',async ev=>{ ev.preventDefault(); const f=ev.target, h=F[f.dataset.form]; if(!h) return; const er=f.querySelector('.err'), btn=f.querySelector('.main'); if(er) er.textContent=''; if(btn) btn.disabled=true;
+  try{ await h(f); }catch(e){ const m=e.status||!(e instanceof TypeError)?e.message:'لا يوجد اتصال. حاول مرة أخرى.'; if(!(e.status||/^[\u0600-\u06ff]/.test(e.message))) console.error(e); er?er.textContent=m:toast(m); } if(btn) btn.disabled=false; });
+setInterval(()=>{ if(today()!==lastDay){ if(ui.date===lastDay) ui.date=today(); lastDay=today(); if(!dlg.open) render(); } },30000);
+
+/* ---------- التشغيل ---------- */
+async function openFire(){ wipe(); S.mode='fire'; const b=fire.back(S,{failed:m=>toast(m),changed:()=>Store.changed(),statusChanged:()=>Store.statusChanged(),putEntry,logOf,phoneOf}); Store.back=b;
+  try{ await b.start(); ui.view=S.settings?'app':'start'; route(); }catch(e){ ui.view='load'; ui.err=e.message; } render(); }
+async function bootFire(){ render(); try{
+  if(location.hash.startsWith('#p-')){ kidCode=location.hash.slice(3); S.mode='kid'; S.settings={}; parentApi=await import('./parent.js'); await loadKid(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadKid().catch(()=>{}); }); return; }
+  fire??=await import('./teacher.js'); if(await fire.user()) return await openFire(); ui.view='login';
+  }catch(e){ ui.view='load'; ui.err=e.status?e.message:'لا يوجد اتصال. أعد فتح الصفحة.'; console.warn(e); } render(); }
+async function openServer(){ await server.pull(); ui.view='app'; route(); document.activeElement?.blur(); render(); }
+async function loadKid(){ kidData=parentApi?await parentApi.load(kidCode):await call('GET','parent/'+kidCode); if(ui.kid>=kidData.kids.length) ui.kid=0; ui.view='kid'; document.title=kidData.kids[0].student.name; if(!dlg.open) render(); }
+async function boot(real){ ui.err=''; fresh();
+  if($('meta[name=halaqah-firebase]')) return bootFire();
+  if($('meta[name=halaqah-server]')){ S.mode='server'; server??=serverBack(); Store.back=server;
+    if(location.hash.startsWith('#p-')){ kidCode=location.hash.slice(3); S.mode='kid'; S.settings={}; try{ await loadKid(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadKid().catch(()=>{}); }); }catch(e){ ui.view='load'; ui.err=e.status?e.message:'لا يوجد اتصال. أعد فتح الصفحة.'; render(); } return; }
+    try{ S.now=0; const me=await call('GET','me'); if(!me.setup) ui.view='start'; else if(!me.auth) ui.view='login'; else return await openServer(); }catch(e){ ui.view='load'; ui.err=e.status?e.message:'لا يوجد اتصال. أعد فتح الصفحة.'; } return render(); }
+  if(real&&!cloud&&boot.none){ ui.view='app'; demoData(); render(); return toast('الحفظ غير متاح في هذا العرض. افتح التطبيق من حسابك.'); }
+  if(real&&cloud){ S.mode='cloud'; Store.back=cloud; ui.view='start'; return render(); }
+  render(); if(window.claude?.use){ setTimeout(()=>{ if(ui.view==='load'){ S.slow=true; render(); } },10000); claude.use('downloads').then(d=>downloads=d,()=>{}); const db=await claude.use('db').catch(()=>null);
+    if(db){ S.mode='cloud'; cloud=cloudBack(db); Store.back=cloud; const ok=await cloud.start(); if(!ok&&!S.settings){ ui.err='تعذّر فتح بيانات الحلقة. أعد فتح الصفحة.'; return render(); }
+      ui.view=S.settings?'app':'start'; route(); restore(); return render(); } }
+  boot.none=true; demoData(); ui.view='app'; route(); render(); }
+// حفظ ما يُكتب عند وصول نسخة جديدة من الصفحة
+let kept=null; function restore(){ if(kept?.draft&&S.students[kept.draft.sid]&&ui.view==='app'){ ui.date=kept.date; ui.draft=kept.draft; drawRec(); } kept=null; }
+window.claude?.hot?.snapshot?.(()=>({draft:ui.draft,date:ui.date})); 
+if(window.claude?.hot?.ready) window.claude.hot.ready(d=>{ kept=d; boot(); }); else boot();
+}

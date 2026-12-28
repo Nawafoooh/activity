@@ -1,0 +1,52 @@
+// ربط صفحات المعلم بـ Firebase: الدخول وقاعدة Firestore (تعمل دون اتصال ثم تتزامن)
+import config from './config.js';
+import {initializeApp} from './sdk/firebase-app.js';
+import {getAuth,connectAuthEmulator,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from './sdk/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,doc,collection,onSnapshot,setDoc,writeBatch,deleteField,terminate,clearIndexedDbPersistence} from './sdk/firebase-firestore.js';
+
+const app=initializeApp(config), auth=getAuth(app), fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+if(window.HALAQAH_EMULATOR){ connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true}); connectFirestoreEmulator(fs,'127.0.0.1',8080); }
+
+const MSG={'auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة','auth/wrong-password':'البريد أو كلمة المرور غير صحيحة','auth/user-not-found':'البريد أو كلمة المرور غير صحيحة','auth/invalid-email':'اكتب البريد كاملًا','auth/too-many-requests':'محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.','auth/network-request-failed':'لا يوجد اتصال. حاول مرة أخرى.','auth/weak-password':'كلمة المرور ٨ خانات على الأقل','auth/operation-not-allowed':'فعّل الدخول بالبريد وكلمة المرور في إعدادات Firebase.','auth/configuration-not-found':'فعّل خدمة Authentication في مشروع Firebase.','permission-denied':'رفضت القاعدة الحفظ. تأكد من نشر قواعد حلقة في Firebase.','resource-exhausted':'انتهت حصة Firebase المجانية لهذا اليوم.'};
+const say=e=>{ const x=Error(MSG[e.code]||'تعذّر إتمام الطلب. حاول مرة أخرى.'); x.status=1; console.warn(e.code); return x; };
+const t=fn=>async(...a)=>{ try{ return await fn(...a); }catch(e){ throw say(e); } };
+export const user=()=>new Promise(r=>{ const off=onAuthStateChanged(auth,u=>{ off(); r(u); }); });
+export const login=t((email,pass)=>signInWithEmailAndPassword(auth,email,pass));
+export const reset=t(email=>sendPasswordResetEmail(auth,email));
+export const password=t(async(old,pass)=>{ const u=auth.currentUser; await reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,old)); await updatePassword(u,pass); });
+export async function logout(){ await signOut(auth); await terminate(fs); await clearIndexedDbPersistence(fs).catch(()=>{}); }
+
+// S: حالة التطبيق، h: دوال التطبيق المساعدة
+export function back(S,h){
+  const uid=auth.currentUser.uid, root=doc(fs,'halaqah',uid), sub=(c,id)=>doc(fs,'halaqah',uid,c,id), page=code=>doc(fs,'halaqahParents',code);
+  const M={merge:true}, str=JSON.stringify; let raw={};
+  const failed=e=>h.failed(say(e).message);
+  async function commit(ops){ const all=[]; for(let i=0;i<ops.length;i+=400){ const b=writeBatch(fs); for(const o of ops.slice(i,i+400)) o(b); all.push(b.commit()); } return Promise.all(all); }
+  const send=ops=>{ commit(ops).catch(failed); };
+  const signals=()=>{ S.signals={}; for(const s of Object.values(S.students)) if(raw[s.code]) S.signals[s.id]=raw[s.code]; };
+  const kin=(phone,cc)=>{ const p=h.phoneOf(phone,cc); return p?Object.values(S.students).filter(x=>h.phoneOf(x.phone,cc)===p):[]; };
+  const info=s=>({owner:uid,settings:{mosque:S.settings.mosque||'',teacher:S.settings.teacher||'',groups:S.settings.groups.filter(g=>g.id===s.group)},student:{id:s.id,name:s.name,group:s.group,dir:s.dir,start:s.start||null,size:s.size,near:s.near,far:s.far},sibs:kin(s.phone,S.settings.cc).filter(x=>x.id!==s.id).map(x=>x.code).slice(0,8)});
+  const putPage=s=>b=>b.set(page(s.code),info(s),M);
+  const fullLog=s=>Object.fromEntries(h.logOf(s.id).map(([d,e])=>[d,str(e)]));
+  return {
+    start(){ return new Promise((ok,no)=>{ const got={}, cached={}; let slow;
+      const mark=(k,snap)=>{ (snap.metadata.fromCache?cached:got)[k]=1; if(['s','t','d'].every(x=>got[x]||cached[x])&&(got.s||S.settings)){ clearTimeout(slow); ok(); } h.changed(); };
+      const dead=e=>{ clearTimeout(slow); no(say(e)); };
+      slow=setTimeout(()=>{ S.slow=true; h.changed(); },10000);
+      onSnapshot(root,s=>{ if(s.exists()) S.settings=s.data(); mark('s',s); },dead);
+      onSnapshot(collection(root,'students'),q=>{ for(const c of q.docChanges()) if(c.type==='removed'){ delete S.students[c.doc.id]; } else S.students[c.doc.id]=c.doc.data(); signals(); mark('t',q); },dead);
+      onSnapshot(collection(root,'days'),q=>{ for(const c of q.docChanges()){ const d=c.doc.id, v=c.type==='removed'?{}:c.doc.data(); for(const sid in S.logs) if(S.logs[sid][d]&&!(sid in v)) h.putEntry(sid,d,null); for(const sid in v){ try{ h.putEntry(sid,d,JSON.parse(v[sid])); }catch{} } } mark('d',q); },dead);
+      onSnapshot(collection(root,'signals'),q=>{ for(const c of q.docChanges()){ if(c.type==='removed') delete raw[c.doc.id]; else { const {last,...v}=c.doc.data(); raw[c.doc.id]=v; } } signals(); h.changed(); },dead);
+      const net=()=>{ if(S.status!==(navigator.onLine?'ok':'offline')){ S.status=navigator.onLine?'ok':'offline'; h.statusChanged(); } }; addEventListener('online',net); addEventListener('offline',net); net(); }); },
+    settings(v){ send([b=>b.set(root,v),...Object.values(S.students).map(putPage)]); },
+    student(s,old){ const ops=[b=>b.set(sub('students',s.id),s)], near=new Map(); for(const x of [...kin(s.phone,S.settings.cc),...(old?kin(old.phone,S.settings.cc):[])]) if(x.id!==s.id) near.set(x.id,x);
+      if(old&&old.code!==s.code){ ops.push(b=>b.delete(page(old.code)),b=>b.delete(sub('signals',old.code)),b=>b.set(page(s.code),{...info(s),log:fullLog(s)})); } else ops.push(putPage(s));
+      send([...ops,...[...near.values()].map(putPage)]); },
+    students(L){ const all=new Map(); for(const s of L) for(const x of [s,...kin(s.phone,S.settings.cc)]) all.set(x.id,x); send([...L.map(s=>b=>b.set(sub('students',s.id),s)),...[...all.values()].map(putPage)]); },
+    remove(id,old,log){ send([b=>b.delete(sub('students',id)),b=>b.delete(page(old.code)),b=>b.delete(sub('signals',old.code)),...kin(old.phone,S.settings.cc).map(putPage),...log.map(([d])=>b=>b.set(sub('days',d),{[id]:deleteField()},M))]); },
+    entry(sid,d,e){ const v=e?str(e):deleteField(), s=S.students[sid]; send([b=>b.set(sub('days',d),{[sid]:v},M),b=>b.set(page(s.code),{owner:uid,log:{[d]:v}},M)]); },
+    async many(b){ const days={}; for(const [s,d,e] of b.entries) (days[d]??={})[s]=e?str(e):deleteField();
+      try{ await setDoc(root,b.settings); await commit(b.students.map(s=>x=>x.set(sub('students',s.id),s))); for(const [d,v] of Object.entries(days)) await setDoc(sub('days',d),v,M);
+        const L=Object.values(S.students); for(let i=0;i<L.length;i+=20) await commit(L.slice(i,i+20).map(s=>x=>x.set(page(s.code),{...info(s),log:fullLog(s)}))); }catch(e){ throw say(e); } }
+  };
+}
