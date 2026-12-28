@@ -7,11 +7,13 @@ import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,co
 const app=initializeApp(config), auth=getAuth(app), fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 if(window.HALAQAH_EMULATOR){ connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true}); connectFirestoreEmulator(fs,'127.0.0.1',8080); }
 
-const MSG={'auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة','auth/wrong-password':'البريد أو كلمة المرور غير صحيحة','auth/user-not-found':'البريد أو كلمة المرور غير صحيحة','auth/invalid-email':'اكتب البريد كاملًا','auth/too-many-requests':'محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.','auth/network-request-failed':'لا يوجد اتصال. حاول مرة أخرى.','auth/weak-password':'كلمة المرور ٨ خانات على الأقل','auth/operation-not-allowed':'فعّل الدخول بالبريد وكلمة المرور في إعدادات Firebase.','auth/configuration-not-found':'فعّل خدمة Authentication في مشروع Firebase.','permission-denied':'رفضت القاعدة الحفظ. تأكد من نشر قواعد حلقة في Firebase.','resource-exhausted':'انتهت حصة Firebase المجانية لهذا اليوم.'};
+const MSG={'auth/invalid-credential':'اسم المستخدم أو كلمة المرور غير صحيحة','auth/wrong-password':'اسم المستخدم أو كلمة المرور غير صحيحة','auth/user-not-found':'اسم المستخدم أو كلمة المرور غير صحيحة','auth/invalid-email':'اسم المستخدم بحروف إنجليزية وأرقام دون مسافات','auth/too-many-requests':'محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.','auth/network-request-failed':'لا يوجد اتصال. حاول مرة أخرى.','auth/weak-password':'كلمة المرور ٨ خانات على الأقل','auth/operation-not-allowed':'فعّل الدخول بالبريد وكلمة المرور في إعدادات Firebase.','auth/configuration-not-found':'فعّل خدمة Authentication في مشروع Firebase.','permission-denied':'رفضت القاعدة الحفظ. تأكد من نشر قواعد حلقة في Firebase.','resource-exhausted':'انتهت حصة Firebase المجانية لهذا اليوم.'};
 const say=e=>{ const x=Error(MSG[e.code]||'تعذّر إتمام الطلب. حاول مرة أخرى.'); x.status=1; console.warn(e.code); return x; };
 const t=fn=>async(...a)=>{ try{ return await fn(...a); }catch(e){ throw say(e); } };
 export const user=()=>new Promise(r=>{ const off=onAuthStateChanged(auth,u=>{ off(); r(u); }); });
-export const login=t((email,pass)=>signInWithEmailAndPassword(auth,email,pass));
+// اسم المستخدم يُحوَّل إلى عنوان داخلي ثابت، ومن له بريد يدخل به كما هو
+const mail=v=>v.includes('@')?v:`${v.toLowerCase()}@${config.authDomain}`;
+export const login=t((name,pass)=>signInWithEmailAndPassword(auth,mail(name),pass));
 export const reset=t(email=>sendPasswordResetEmail(auth,email));
 export const password=t(async(old,pass)=>{ const u=auth.currentUser; await reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,old)); await updatePassword(u,pass); });
 export async function logout(){ await signOut(auth); await terminate(fs); await clearIndexedDbPersistence(fs).catch(()=>{}); }
